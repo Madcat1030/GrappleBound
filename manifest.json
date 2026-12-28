@@ -1,0 +1,10 @@
+{
+  "name": "GrappleBound",
+  "version_number": "0.1.0",
+  "website_url": "https://github.com/Madcat1030/GrappleBound",
+  "description": "You can barely walk or climb, but at least you've got a pair of highly experimental pitons. Don't lose them.",
+  "dependencies": [
+    "BepInEx-BepInExPack-5.4.2305",
+    "CiCisMods-CiCisTrinketAndBindingFramework-2.2.6"
+  ]
+}

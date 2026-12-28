@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>GrappleBound</AssemblyName>
+    <Version>0.1.0</Version>
+    <Authors>mks</Authors>
+    <Company>mks</Company>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+    <NoStdLib>true</NoStdLib>
+    <Deterministic>true</Deterministic>
+    <DebugType>none</DebugType>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <GameLib Include="mscorlib;System;System.Core;netstandard;Assembly-CSharp;ALINE;UnityEngine;UnityEngine.CoreModule;UnityEngine.PhysicsModule;UnityEngine.AnimationModule;UnityEngine.ImageConversionModule;UnityEngine.AudioModule;UnityEngine.UI;UnityEngine.IMGUIModule;UnityEngine.JSONSerializeModule"/>
+    <Reference Include="@(GameLib)">
+      <HintPath>$(GameManagedDir)/%(Identity).dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="BepInEx"><HintPath>$(BepInExCoreDir)/BepInEx.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(BepInExCoreDir)/0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="TrinketAndBindingFramework"><HintPath>$(FrameworkDll)</HintPath><Private>false</Private></Reference>
+    <EmbeddedResource Include="art/Binding.png" LogicalName="GrappleBound.Binding.png"/>
+  </ItemGroup>
+
+  <Target Name="CheckGameReferences" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('$(GameManagedDir)/Assembly-CSharp.dll')" Text="Set GameManagedDir to the White Knuckle Managed directory." />
+    <Error Condition="!Exists('$(BepInExCoreDir)/BepInEx.dll') or !Exists('$(BepInExCoreDir)/0Harmony.dll')" Text="Set BepInExCoreDir to the BepInEx core directory." />
+    <Error Condition="!Exists('$(FrameworkDll)')" Text="Set FrameworkDll to the installed TrinketAndBindingFramework.dll file." />
+  </Target>
+
+  <Target Name="PackageMod" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
+    <PropertyGroup>
+      <Staging>$(IntermediateOutputPath)mod/</Staging>
+    </PropertyGroup>
+    <RemoveDir Directories="$(Staging)" />
+    <Copy SourceFiles="manifest.json;README.md;icon.png" DestinationFolder="$(Staging)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(Staging)BepInEx/plugins/GrappleBound/" />
+    <ZipDirectory SourceDirectory="$(Staging)" DestinationFile="$(TargetDir)GrappleBound-$(Version).zip" Overwrite="true" />
+  </Target>
+</Project>
