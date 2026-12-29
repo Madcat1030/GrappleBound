@@ -6,9 +6,9 @@ Grapple Bound binding starts you with two Bound Grapple Pitons and the Grapple B
 which severely limits your mobility, and allows you to pull your Bound Grapple Pitons out of the wall.
 
 Up to 2 Bound Grapple Pitons will be restored to your inventory on death, regardless of whether they
-were in your inventory or not, as long as you have the Grapple Bound perk.
+were in your inventory or not, as long as the binding is active.
 
-Bound Grapple Pitons' range will be impacted by your reach.
+The range of Bound Grapple Pitons is impacted by your reach.
 
 When firing or deployed, Bound Grapple Pitons will have a blue glow around their tip, to aid in recovery.
 
