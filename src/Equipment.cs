@@ -15,8 +15,6 @@ namespace GrappleBound
         private static bool building;
         private static bool reported;
 
-        internal static Perk BindingPerk => Ensure() ? binding : null;
-
         // The launcher's item ID is sufficient. An ordinary grapple should never inherit
         // special behavior merely because its owner selected this binding.
         internal static bool Special(HandItem_Shoot_Grapple launcher)
@@ -28,31 +26,22 @@ namespace GrappleBound
             return Ensure() ? new List<Item_Object> { template, template } : new List<Item_Object>();
         }
 
-        internal static void RestorePair()
+        internal static void CompletePair(ENT_Player player, Inventory inventory, List<Item> incoming)
         {
-            Flight.EndPreviousLife();
-            var inventory = Inventory.instance;
-            if (inventory == null || !Ensure())
+            // The game keeps savewithdisk items. Count the incoming bag and the
+            // items already loaded from pockets and pouches, once per instance.
+            int carried = incoming.Union(inventory.GetItems())
+                .Count(item => item != null && !item.hasBeenDestroyed && Rules.IsOurs(item.prefabName));
+            if (carried >= 2 || template == null) return;
+
+            // Use the same stored pose convention as the native replacement hammer.
+            var facing = Quaternion.LookRotation(-player.transform.forward + Vector3.up * 0.5f);
+            for (int i = carried; i < 2; i++)
             {
-                Plugin.Log.LogError("Cannot restore the pair. Missing inventory or Bound Grapple Piton template.");
-                return;
-            }
-            try
-            {
-                // GetItems includes hands, bag, pockets and extra pouches. An item
-                // can appear through more than one path, so count distinct copies.
-                var retained = new HashSet<Item>();
-                foreach (var item in inventory.GetItems())
-                    if (item != null && !item.hasBeenDestroyed && Rules.IsOurs(item.prefabName))
-                        retained.Add(item);
-                int missing = Math.Max(0, 2 - retained.Count);
-                for (int i = 0; i < missing; i++)
-                    inventory.AddItemToInventoryCenter(template.itemData.GetClone());
-            }
-            catch (Exception e)
-            {
-                // Inventory errors must not abort the game's level reload.
-                Plugin.Log.LogError("Could not finish restoring the Bound Grapple Pitons. " + e);
+                var piton = template.itemData.GetClone();
+                piton.bagPosition = new Vector3(i == 0 ? -0.25f : 0.25f, 0f, 1f);
+                piton.bagRotation = facing * Quaternion.LookRotation(piton.upDirection);
+                incoming.Add(piton);
             }
         }
 

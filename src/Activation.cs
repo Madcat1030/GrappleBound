@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using HarmonyLib;
 
 namespace GrappleBound
@@ -10,27 +12,26 @@ namespace GrappleBound
         internal static void Postfix() => Equipment.Ensure();
     }
 
-    [HarmonyPatch(typeof(M_Gamemode), nameof(M_Gamemode.StartFreshGamemode))]
-    internal static class CheckStarterGrant
+    // Disk recovery loads pouches first, then passes the surviving loose items
+    // to this method. Let the game restore the bag, perk, player and level.
+    [HarmonyPatch(typeof(Inventory), "LoadItemsIntoBag")]
+    internal static class DiskInventory
     {
-        internal static void Postfix() => Run.Reconcile(ENT_Player.playerObject, false);
-    }
-
-    [HarmonyPatch(typeof(ENT_Player.SaveData), nameof(ENT_Player.SaveData.LoadDataIntoPlayer))]
-    internal static class RestoreBinding
-    {
-        internal static void Prefix() => Equipment.Ensure();
-
-        // Wait for the game to replace the temporary starting inventory and perks.
-        internal static void Postfix(ENT_Player __0, bool __1, bool __2)
+        internal static void Prefix(Inventory __instance, List<Item> __0)
         {
-            if (!__1 && !__2) return;
-            Run.Reconcile(__0, true, __1);
-            // LoadDataIntoPlayer also calls Revive on ordinary loads. Only the disk
-            // death sequence sets the game manager's reviving state around this call.
-            if (__1 && __0 == ENT_Player.playerObject && CL_GameManager.gMan != null &&
-                CL_GameManager.gMan.IsReviving() && Run.Affects(__0))
-                Equipment.RestorePair();
+            if (CL_GameManager.gMan?.IsReviving() != true) return;
+            try
+            {
+                var player = ENT_Player.playerObject;
+                if (!Run.Affects(player)) return;
+                Flight.EndPreviousLife();
+                Equipment.CompletePair(player, __instance, __0);
+            }
+            catch (Exception e)
+            {
+                // Never cancel the native load if the optional replacements fail.
+                Plugin.Log.LogWarning("Could not replace missing bound pitons. " + e);
+            }
         }
     }
 }

@@ -6,7 +6,6 @@ namespace GrappleBound
     {
         internal const string Binding = "mks_grapple_bound";
         internal const string PerkId = "Perk_mks_GrappleBound";
-        internal const string BindingFlag = "mks.grapplebound.active.v1";
         internal const string ItemId = "Item_mks_GrappleBound";
         internal const string ItemName = "Bound Grapple Piton";
         internal const string Title = "Grapple Bound";
