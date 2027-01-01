@@ -3,7 +3,7 @@
     <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>latest</LangVersion>
     <AssemblyName>GrappleBound</AssemblyName>
-    <Version>0.1.1</Version>
+    <Version>0.1.23</Version>
     <Authors>mks</Authors>
     <Company>mks</Company>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
@@ -23,7 +23,10 @@
     <Reference Include="BepInEx"><HintPath>$(BepInExCoreDir)/BepInEx.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="0Harmony"><HintPath>$(BepInExCoreDir)/0Harmony.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="TrinketAndBindingFramework"><HintPath>$(FrameworkDll)</HintPath><Private>false</Private></Reference>
+    <EmbeddedResource Include="art/BindingFrame.png" LogicalName="GrappleBound.BindingFrame.png"/>
     <EmbeddedResource Include="art/Binding.png" LogicalName="GrappleBound.Binding.png"/>
+    <EmbeddedResource Include="art/Infusion.png" LogicalName="GrappleBound.Infusion.png"/>
+    <EmbeddedResource Include="art/InfusionCard.png" LogicalName="GrappleBound.InfusionCard.png"/>
   </ItemGroup>
 
   <Target Name="CheckGameReferences" BeforeTargets="ResolveReferences">

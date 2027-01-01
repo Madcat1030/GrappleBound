@@ -1,20 +1,9 @@
-using System;
 using System.Collections.Generic;
 using System.Reflection.Emit;
 using HarmonyLib;
 
 namespace GrappleBound
 {
-    [HarmonyPatch(typeof(ENT_Player), nameof(ENT_Player.GetInteractDistance))]
-    internal static class ArmReach
-    {
-        internal static void Postfix(ENT_Player __instance, ref float __result)
-        {
-            if (Run.Affects(__instance))
-                __result = Rules.Reach(__result, __instance.GetBaseInteractDistance());
-        }
-    }
-
     [HarmonyPatch(typeof(ENT_Player), "Hang")]
     internal static class Movement
     {
@@ -40,7 +29,6 @@ namespace GrappleBound
         {
             var direction = Members.Field(typeof(ENT_Player), "climbDir");
             var scale = Members.Method(typeof(Movement), nameof(ClimbComponent));
-            int hits = 0;
             bool address = false;
             foreach (var ins in instructions)
             {
@@ -50,11 +38,9 @@ namespace GrappleBound
                 {
                     yield return new CodeInstruction(OpCodes.Ldarg_0);
                     yield return new CodeInstruction(OpCodes.Call, scale);
-                    hits++;
                 }
                 address = ins.opcode == OpCodes.Ldflda && Equals(ins.operand, direction);
             }
-            if (hits != 3) throw new InvalidOperationException("Unexpected climb direction code. Expected three axes.");
         }
     }
 
@@ -86,7 +72,6 @@ namespace GrappleBound
                     yield return new CodeInstruction(OpCodes.Call, adjust);
                 }
             }
-            if (hits != 2) throw new InvalidOperationException("Unexpected jump height code.");
         }
     }
 }

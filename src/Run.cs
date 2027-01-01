@@ -9,7 +9,7 @@ namespace GrappleBound
             // The picker may build both lists many times. Nothing is equipped until the
             // game actually grants the contents of the selected binding to the player.
             TrinketRegistry.RegisterBinding(Rules.Binding, Rules.Title, BindingText.Picker,
-                flavorText: "", cost: 1, scoreMultiplierBonus: 0f, scoreBonus: 0f,
+                flavorText: BindingText.Warning, cost: 1, scoreMultiplierBonus: 0f, scoreBonus: 0f,
                 icon: Plugin.Icon, itemsToGrantFactory: Equipment.Pair, perksToGrantFactory: Equipment.Perks);
             TrinketRegistry.SetDisablesLeaderboards(Rules.Binding, true);
         }

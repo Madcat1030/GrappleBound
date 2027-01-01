@@ -1,4 +1,3 @@
-using System;
 using System.IO;
 using BepInEx;
 using BepInEx.Logging;
@@ -12,58 +11,40 @@ namespace GrappleBound
     public sealed class Plugin : BaseUnityPlugin
     {
         internal const string Guid = "mks.whiteknuckle.grapplebound";
-        internal const string Version = "0.1.1";
+        internal const string Version = "0.1.23";
         internal static ManualLogSource Log;
-        internal static Sprite Icon, ItemIcon;
+        internal static Sprite Icon, ItemIcon, InfusionIcon, InfusionCard;
         private Harmony harmony;
 
         private void Awake()
         {
             Log = Logger;
+            ItemIcon = LoadIcon("GrappleBound.Binding.png", "GrappleBoundItem");
+            Icon = LoadIcon("GrappleBound.BindingFrame.png", "GrappleBoundIcon");
+            // Match the 32-pixel perk sprites used by Bandolier.
+            InfusionIcon = LoadIcon("GrappleBound.Infusion.png", "DeltaPitonInfusion", 100f);
+            InfusionCard = LoadIcon("GrappleBound.InfusionCard.png", "DeltaPitonInfusionCard", 100f);
             harmony = new Harmony(Guid);
-            try
-            {
-                Icon = LoadIcon();
-                harmony.PatchAll(typeof(Plugin).Assembly);
-                Run.Register();
-                Log.LogInfo("Registered Grapple Bound " + Version + ".");
-            }
-            catch (Exception e)
-            {
-                harmony.UnpatchSelf();
-                Log.LogError("Initialization failed. Grapple Bound patches removed. " + e);
-                enabled = false;
-            }
+            harmony.PatchAll(typeof(Plugin).Assembly);
+            Run.Register();
+            Logger.LogInfo("GrappleBound loaded");
         }
 
-        private static Sprite LoadIcon()
+        private static Sprite LoadIcon(string resource, string name, float pixelsPerUnit = 256f)
         {
             var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-            using (var stream = typeof(Plugin).Assembly.GetManifestResourceStream("GrappleBound.Binding.png"))
+            using (var stream = typeof(Plugin).Assembly.GetManifestResourceStream(resource))
             using (var bytes = new MemoryStream())
             {
-                if (stream == null) throw new InvalidDataException("Missing binding icon.");
                 stream.CopyTo(bytes);
-                if (!ImageConversion.LoadImage(texture, bytes.ToArray()))
-                    throw new InvalidDataException("Cannot decode binding icon.");
+                if (!ImageConversion.LoadImage(texture, bytes.ToArray(), true))
+                    throw new InvalidDataException(resource);
             }
-            // Keep the item artwork transparent. Only the picker and the
-            // inventory perk share the framed binding sprite.
-            ItemIcon = MakeSprite(texture, "GrappleBoundItem");
-            var pixels = BindingFrame.Compose(texture.GetPixels32(), texture.width);
-            var framed = new Texture2D(texture.width, texture.height, TextureFormat.RGBA32, false);
-            framed.SetPixels32(pixels);
-            framed.Apply(false, false);
-            return MakeSprite(framed, "GrappleBoundIcon");
-        }
-
-        private static Sprite MakeSprite(Texture2D texture, string name)
-        {
             texture.name = name;
             texture.filterMode = FilterMode.Point;
             texture.wrapMode = TextureWrapMode.Clamp;
             var sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height),
-                new Vector2(.5f, .5f), texture.width * 4f, 0, SpriteMeshType.FullRect);
+                new Vector2(.5f, .5f), pixelsPerUnit, 0, SpriteMeshType.FullRect);
             sprite.name = texture.name;
             DontDestroyOnLoad(texture);
             DontDestroyOnLoad(sprite);

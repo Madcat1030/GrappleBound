@@ -11,7 +11,7 @@ namespace GrappleBound
     {
         private static Item_Object template;
         private static Perk binding;
-        private static Grant autoSettings;
+        private static (Grant pull, Grant jump, float? jumpStrain) autoSettings;
         private static bool building;
         private static bool reported;
 
@@ -19,6 +19,9 @@ namespace GrappleBound
         // special behavior merely because its owner selected this binding.
         internal static bool Special(HandItem_Shoot_Grapple launcher)
             => Rules.IsOurs(launcher.item?.prefabName);
+
+        internal static Item_Object Prefab => Ensure() ? template : null;
+        internal static Item RegularGrapple { get; private set; }
 
         internal static List<Item_Object> Pair()
         {
@@ -30,8 +33,14 @@ namespace GrappleBound
         {
             // The game keeps savewithdisk items. Count the incoming bag and the
             // items already loaded from pockets and pouches, once per instance.
-            int carried = incoming.Union(inventory.GetItems())
-                .Count(item => item != null && !item.hasBeenDestroyed && Rules.IsOurs(item.prefabName));
+            bool infused = Infusion.Active(player);
+            int carried = 0;
+            foreach (var item in incoming.Union(inventory.GetItems()))
+            {
+                if (item == null || item.hasBeenDestroyed || !Rules.IsOurs(item.prefabName)) continue;
+                Infusion.SetVariant(item, infused);
+                carried++;
+            }
             if (carried >= 2 || template == null) return;
 
             // Use the same stored pose convention as the native replacement hammer.
@@ -41,6 +50,7 @@ namespace GrappleBound
                 var piton = template.itemData.GetClone();
                 piton.bagPosition = new Vector3(i == 0 ? -0.25f : 0.25f, 0f, 1f);
                 piton.bagRotation = facing * Quaternion.LookRotation(piton.upDirection);
+                Infusion.SetVariant(piton, infused);
                 incoming.Add(piton);
             }
         }
@@ -48,12 +58,12 @@ namespace GrappleBound
         internal static List<Perk> Perks() =>
             Ensure() ? new List<Perk> { binding } : new List<Perk>();
 
-        private static Perk CreateBinding(WKAssetDatabase db)
+        private static Perk CreateBinding()
         {
             var perk = ScriptableObject.CreateInstance<Perk>();
             perk.name = perk.id = Rules.PerkId;
             perk.title = Rules.Title;
-            perk.description = BindingText.Inventory(db);
+            perk.description = BindingText.Inventory;
             perk.flavorText = "";
             perk.icon = Plugin.Icon;
             perk.perkType = Perk.PerkType.binding;
@@ -63,9 +73,19 @@ namespace GrappleBound
             perk.canStack = false;
             perk.stackAmount = perk.stackMax = 1;
             perk.removeOnCleanse = false;
-            // Stat hooks read ownership directly. A second native buff would stack.
-            perk.useBuff = perk.useBaseBuff = false;
-            perk.buff = new BuffContainer { buffs = new List<BuffContainer.Buff>() };
+            // Both hand reach and grapple range read addReach. Let the saved perk
+            // own one persistent modifier so other reach bonuses combine normally.
+            perk.useBuff = true;
+            perk.useBaseBuff = false;
+            perk.buff = new BuffContainer
+            {
+                id = Rules.PerkId,
+                loseOverTime = false,
+                buffs = new List<BuffContainer.Buff>
+                {
+                    new BuffContainer.Buff { id = "addReach", maxAmount = Rules.ReachPenalty }
+                }
+            };
             perk.tags = new List<string>();
             perk.flags = new List<string>();
             perk.playerTag = new List<string>();
@@ -93,13 +113,15 @@ namespace GrappleBound
                 var candidates = items.Where(o => o.itemData.handItemAsset is HandItem_Shoot_Grapple)
                     .OrderByDescending(o => Score(o.itemData)).ToList();
                 if (candidates.Count == 0)
-                    throw new InvalidOperationException("No grapple piton controller in the base item database.");
+                    throw new InvalidOperationException("Missing Grapple Piton.");
                 var source = candidates[0];
+                RegularGrapple = source.itemData;
                 var gun = (HandItem_Shoot_Grapple)source.itemData.handItemAsset;
                 if (gun.projectile == null || gun.projectile.GetComponent<Projectile_Grapple>() == null ||
                     gun.projectile.GetComponent<CL_Handhold>() == null)
-                    throw new InvalidOperationException("The grapple projectile no longer exposes a handhold.");
+                    throw new InvalidOperationException("Missing grapple handhold.");
                 autoSettings = FindAutoSettings(items);
+                RechargeFeedback.Prepare(db, items);
 
                 // Instantiate under an inactive parent so the template never runs pickup or physics.
                 // Use an independent item ID to survive native save, pouch and drop round-trips.
@@ -110,14 +132,19 @@ namespace GrappleBound
                 bound.gameObject.name = Rules.ItemId;
                 var data = bound.itemData;
                 if (ReferenceEquals(data, source.itemData) || data == null)
-                    throw new InvalidOperationException("Cannot isolate the bound item from the vanilla prefab.");
+                    throw new InvalidOperationException("Invalid piton clone.");
                 data.prefabName = Rules.ItemId;
-                data.itemName = Rules.ItemName;
+                Infusion.SetVariant(data, false);
                 data.itemAsset = bound;
                 data.allowCosmetics = false;
                 data.used = false;
+                data.executionModules = new List<ItemExecutionModule>(data.executionModules) { new RechargeFeedback() };
                 data.itemTags = data.itemTags == null ? new List<string>() : new List<string>(data.itemTags);
                 if (!data.itemTags.Contains("savewithdisk")) data.itemTags.Add("savewithdisk");
+                // Auto Piton checks the return template's object and item tags before cloning it.
+                if (!data.itemTags.Contains("artifact")) data.itemTags.Add("artifact");
+                var tags = bound.GetTagger();
+                tags?.AddTag("Artifact");
                 data.normalSprite = Plugin.ItemIcon;
                 var entity = bound.GetComponent<GameEntity>();
                 if (entity != null)
@@ -125,23 +152,23 @@ namespace GrappleBound
                     entity.entityPrefabID = Rules.ItemId;
                     // The starter has already been specialized. Exclude it from further
                     // random item swaps, both at trinket activation and on a later drop.
-                    var tags = bound.GetComponent<ObjectTagger>();
-                    if (tags != null) tags.AddTag("Replaced");
+                    tags?.AddTag("Replaced");
                 }
                 bound.gameObject.SetActive(true);
-                perk = CreateBinding(db);
+                perk = CreateBinding();
                 assets = ScriptableObject.CreateInstance<WKAssetDatabase>();
                 assets.id = Plugin.Guid;
                 assets.itemPrefabs.Add(bound.gameObject);
                 assets.perkAssets.Add(perk);
+                assets.perkAssets.Add(Infusion.Create(db));
+                assets.spriteAssets.Add(Plugin.InfusionIcon);
+                assets.spriteAssets.Add(Plugin.InfusionCard);
                 assets.spriteAssets.Add(Plugin.Icon);
                 assets.spriteAssets.Add(Plugin.ItemIcon);
                 Object.DontDestroyOnLoad(assets);
                 CL_AssetManager.AddNewDatabase(Plugin.Guid, assets);
                 template = bound;
                 binding = perk;
-                if (autoSettings == null)
-                    Plugin.Log.LogWarning("Auto Piton timing unavailable. Using the game's default on-jump grant settings.");
                 return true;
             }
             catch (Exception ex)
@@ -149,7 +176,7 @@ namespace GrappleBound
                 if (root != null) Object.Destroy(root);
                 if (perk != null) Object.Destroy(perk);
                 if (assets != null) Object.Destroy(assets);
-                if (!reported) Plugin.Log.LogError("Cannot prepare the starter pair. " + ex);
+                if (!reported) Plugin.Log.LogError("Grapple Bound registration failed. " + ex.Message);
                 reported = true;
                 return false;
             }
@@ -164,21 +191,40 @@ namespace GrappleBound
             return id.Contains("piton") ? 1 : 0;
         }
 
-        private static Grant FindAutoSettings(List<Item_Object> items)
+        private static (Grant, Grant, float?) FindAutoSettings(List<Item_Object> items)
         {
             var auto = items.FirstOrDefault(o => IsAuto(o));
-            if (auto != null && auto.itemData.handItemAsset is HandItem_Piton piton && piton.pitonWorldObject != null)
+            var piton = auto?.itemData.handItemAsset as HandItem_Piton;
+            var hold = piton?.pitonWorldObject?.GetComponent<CL_Handhold>();
+            var pull = FindGrant(hold?.modules, false);
+            if (pull == null)
             {
-                var settings = FindGrant(piton.pitonWorldObject.GetComponent<CL_Handhold>()?.modules, false);
-                if (settings != null) return settings;
+                // Some placement controllers reference the wall through an animation event.
+                foreach (var candidate in Resources.FindObjectsOfTypeAll<CL_Handhold>())
+                {
+                    pull = FindGrant(candidate.modules, true);
+                    if (pull == null) continue;
+                    hold = candidate;
+                    break;
+                }
             }
-            // A placement controller can reference the wall prefab through an animation event.
-            foreach (var hold in Resources.FindObjectsOfTypeAll<CL_Handhold>())
-            {
-                var settings = FindGrant(hold.modules, true);
-                if (settings != null) return settings;
-            }
-            return null;
+
+            // A perk modifier can override jump strain, supply a different return
+            // grant, or do both. The ordinary pull keeps the original grant.
+            var enthusiast = hold?.modules?.OfType<HandholdModule_PerkModifier>()
+                .FirstOrDefault(m => m.enabled && m.perkId == Infusion.Enthusiast);
+            var jump = FindGrant(enthusiast?.submodules, false) ?? pull;
+            return (pull, jump, enthusiast?.jumpStrainMult ?? hold?.jumpStrainMult);
+        }
+
+        internal static void ChargeRecovery(ENT_Player.Hand hand, bool byJump)
+        {
+            // ENT_Player.Jump reads this after OnPlayerJump and applies grip buffs
+            // and the two-hand discount itself. Only the fixed fee is charged here.
+            if (byJump && autoSettings.jumpStrain is float strain && hand.handhold != null)
+                hand.handhold.jumpStrainMult = strain;
+            var grant = byJump ? autoSettings.jump : autoSettings.pull;
+            if (grant?.staminaDrain > 0f) hand.AddGripStrength(-grant.staminaDrain);
         }
 
         private static bool IsAuto(Item_Object item) => item != null &&
@@ -203,18 +249,15 @@ namespace GrappleBound
 
         internal static Flight.ReturnModule MakeReturn()
         {
-            // A new native module per anchor gives it independent one-use and destruction state.
+            // Grip attaches this once the tether is spent. Jump drops the hand even
+            // when an Auto Piton's time or stamina check would refuse the item.
             var g = new Flight.ReturnModule {
                 id = Rules.Binding, enabled = true, releaseCondition = Grant.ReleaseCondition.OnJump,
-                itemAsset = template, onlyOneHand = true, destroyOnRelease = true
+                itemAsset = template, onlyOneHand = true, destroyOnRelease = true,
+                minimumStamina = -1f
             };
-            if (autoSettings != null)
-            {
-                g.minimumTime = autoSettings.minimumTime;
-                g.minimumStamina = autoSettings.minimumStamina;
-                g.staminaDrain = autoSettings.staminaDrain;
-                g.resetHandImmediatlyOnGive = autoSettings.resetHandImmediatlyOnGive;
-            }
+            if (autoSettings.pull != null)
+                g.resetHandImmediatlyOnGive = autoSettings.pull.resetHandImmediatlyOnGive;
             return g;
         }
     }

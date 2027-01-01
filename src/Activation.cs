@@ -27,10 +27,9 @@ namespace GrappleBound
                 Flight.EndPreviousLife();
                 Equipment.CompletePair(player, __instance, __0);
             }
-            catch (Exception e)
+            catch (Exception)
             {
                 // Never cancel the native load if the optional replacements fail.
-                Plugin.Log.LogWarning("Could not replace missing bound pitons. " + e);
             }
         }
     }

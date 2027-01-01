@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection.Emit;
@@ -12,7 +11,9 @@ namespace GrappleBound
     {
         internal static void Postfix(Item_Object __instance)
         {
-            if (Rules.IsOurs(__instance.itemData?.prefabName)) BoundOutline.Apply(__instance);
+            if (!Rules.IsOurs(__instance.itemData?.prefabName)) return;
+            Infusion.SetVariant(__instance.itemData, Infusion.Active(ENT_Player.playerObject));
+            BoundOutline.Apply(__instance);
         }
     }
 
@@ -20,7 +21,11 @@ namespace GrappleBound
     internal static class Launch
     {
         internal static void Postfix(HandItem_Shoot_Grapple __instance, Projectile __result)
-            => Flight.Track(__instance, __result as Projectile_Grapple);
+        {
+            if (!(__result is Projectile_Grapple shot)) return;
+            Flight.Track(__instance, shot);
+            BlinkShot.Launched(__instance, shot);
+        }
     }
 
     [HarmonyPatch(typeof(HandItem_Shoot_Grapple), nameof(HandItem_Shoot_Grapple.Initialize))]
@@ -29,8 +34,60 @@ namespace GrappleBound
         internal static void Postfix(HandItem_Shoot_Grapple __instance)
         {
             if (!Equipment.Special(__instance)) return;
+            Infusion.SetVariant(__instance.item, Infusion.Active(__instance.hand.GetPlayer()));
+            // The held controller is a fresh instance. Read the shared prefab only,
+            // so equipping the same item again never compounds the reduction.
+            if (__instance.item.handItemAsset is HandItem_Shoot_Grapple prefab)
+                __instance.maxProjectileRange = prefab.maxProjectileRange * Rules.BoundBaseRangeFactor;
             __instance.canUseWhileHanging = true;
             __instance.inRangeColor = new Color(.06f, .72f, .78f);
+            OfflineArt.Capture(__instance);
+        }
+    }
+
+    // Capture the equipped model before its first animation tick. Only the
+    // piton layers are under ItemItems Sprite. Fingers and hand are siblings.
+    [DefaultExecutionOrder(200)]
+    internal sealed class OfflineArt : MonoBehaviour
+    {
+        private (SpriteRenderer renderer, Sprite frame)[] layers;
+
+        internal static void Capture(HandItem_Shoot_Grapple gun)
+        {
+            var art = gun.transform.Find("Root_Placement/Item_Hands_AutoPiton_Sprite/ItemItems Sprite");
+            if (art == null) return;
+            var still = gun.gameObject.AddComponent<OfflineArt>();
+            still.enabled = false;
+            still.layers = art.GetComponentsInChildren<SpriteRenderer>(true).Select(r => (r, r.sprite)).ToArray();
+        }
+
+        // Leave the animator running for the catch, use reset and buffered pocket.
+        private void LateUpdate()
+        {
+            foreach (var (renderer, frame) in layers)
+                if (renderer != null && renderer.sprite != frame) renderer.sprite = frame;
+        }
+    }
+
+    [HarmonyPatch(typeof(HandItem_Shoot_Grapple), nameof(HandItem_Shoot_Grapple.GetGrappleReach))]
+    internal static class BoundReach
+    {
+        internal static void Postfix(HandItem_Shoot_Grapple __instance, ref float __result)
+        {
+            if (!Equipment.Special(__instance) ||
+                !(__instance.item.handItemAsset is HandItem_Shoot_Grapple prefab)) return;
+            var hand = __instance.hand;
+            var player = hand.GetPlayer();
+            if (player.interactDistance <= 0f) return;
+
+            // Both distances include player size. Measure the extra metres against
+            // one normal arm length so smaller hands keep their smaller gains.
+            float start = player.GetBaseInteractDistance();
+            if (Run.Affects(player)) start *= 1f + Rules.ReachPenalty;
+            float gain = player.GetInteractDistance(hand.id) - start;
+            if (gain > 0f)
+                __result += (prefab.maxProjectileRange - __instance.maxProjectileRange) *
+                    (gain / player.interactDistance);
         }
     }
 
@@ -40,41 +97,31 @@ namespace GrappleBound
         internal static void Postfix(ENT_Player.Hand __instance) => Flight.Grip(__instance);
     }
 
-    [HarmonyPatch(typeof(HandItem_Shoot_Grapple), nameof(HandItem_Shoot_Grapple.Update))]
-    internal static class AimAndPull
+    [HarmonyPatch(typeof(Projectile_Grapple), nameof(Projectile_Grapple.Update))]
+    internal static class GrappleEndpoint
     {
-        // Match operations, never instruction offsets or private local numbers.
-        // A change to any required hook fails registration before a run can be selected.
+        internal static void Postfix(Projectile_Grapple __instance) =>
+            BlinkShot.AfterMove(Flight.Launcher(__instance), __instance);
+    }
+
+    [HarmonyPatch(typeof(HandItem_Shoot_Grapple), nameof(HandItem_Shoot_Grapple.Update))]
+    internal static class GrapplePull
+    {
+        internal static bool Prefix(HandItem_Shoot_Grapple __instance,
+            ref Projectile_Grapple ___grappleProjectile, ref bool ___hasHit)
+            => BlinkShot.Tick(__instance, ref ___grappleProjectile, ref ___hasHit);
+
+        // Recover an anchored piton just before the other hand is forced off it.
         internal static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
             var code = instructions.ToList();
-            var range = Members.Field(typeof(HandItem_Shoot_Grapple), "maxProjectileRange");
             var shot = Members.Field(typeof(HandItem_Shoot_Grapple), "grappleProjectile");
             var other = Members.Method(typeof(ENT_Player.Hand), nameof(ENT_Player.Hand.GetOtherHand));
             var drop = Members.Method(typeof(ENT_Player.Hand), nameof(ENT_Player.Hand.DropHand));
-            int ranges = 0, safeguards = 0, pulls = 0;
             for (int i = 0; i < code.Count; i++)
             {
                 yield return code[i];
-                if (code[i].LoadsField(range) && i + 2 < code.Count && code[i + 2].opcode == OpCodes.Mul)
-                {
-                    yield return new CodeInstruction(OpCodes.Ldarg_0);
-                    yield return new CodeInstruction(OpCodes.Ldfld, shot);
-                    yield return new CodeInstruction(OpCodes.Call, Members.Method(typeof(Flight), nameof(Flight.TetherLimit)));
-                    safeguards++;
-                }
-                else if (i >= 2 && code[i].opcode == OpCodes.Add && code[i - 2].LoadsField(range))
-                {
-                    yield return new CodeInstruction(OpCodes.Ldarg_0);
-                    if (++ranges == 1)
-                        yield return new CodeInstruction(OpCodes.Call, Members.Method(typeof(Flight), nameof(Flight.Preview)));
-                    else
-                    {
-                        yield return new CodeInstruction(OpCodes.Ldfld, shot);
-                        yield return new CodeInstruction(OpCodes.Call, Members.Method(typeof(Flight), nameof(Flight.ShotLimit)));
-                    }
-                }
-                else if (code[i].Calls(other) && i + 2 < code.Count &&
+                if (code[i].Calls(other) && i + 2 < code.Count &&
                     (code[i+1].opcode == OpCodes.Ldc_I4_0 || code[i+1].opcode == OpCodes.Ldc_I4_1) && code[i+2].Calls(drop))
                 {
                     // Keep the original hand on the stack for the game's DropHand(bool).
@@ -84,33 +131,8 @@ namespace GrappleBound
                     yield return new CodeInstruction(OpCodes.Ldarg_0);
                     yield return new CodeInstruction(OpCodes.Ldfld, shot);
                     yield return new CodeInstruction(OpCodes.Call, Members.Method(typeof(Flight), nameof(Flight.OnGrapplePull)));
-                    pulls++;
                 }
             }
-            if (pulls != 1)
-                Plugin.Log?.LogWarning("Expected one forced release in the grapple pull. Found " + pulls + ".");
-            if (ranges != 2 || safeguards != 2 || shot == null)
-                throw new InvalidOperationException($"Grapple code changed. Found {ranges} ranges, {safeguards} safety limits.");
-        }
-    }
-
-    [HarmonyPatch(typeof(Projectile), "CollisionCheck")]
-    internal static class Sweep
-    {
-        internal static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-        {
-            var distance = typeof(Vector3).GetMethod(nameof(Vector3.Distance), new[] { typeof(Vector3), typeof(Vector3) })
-                ?? throw new MissingMethodException("Vector3.Distance(Vector3, Vector3)");
-            int found = 0;
-            foreach (var c in instructions)
-            {
-                yield return c;
-                if (!c.Calls(distance)) continue;
-                yield return new CodeInstruction(OpCodes.Ldarg_0);
-                yield return new CodeInstruction(OpCodes.Call, Members.Method(typeof(Flight), nameof(Flight.ClipSweep)));
-                found++;
-            }
-            if (found != 1) throw new InvalidOperationException("Projectile sweep changed.");
         }
     }
 }
