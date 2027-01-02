@@ -11,25 +11,24 @@ namespace GrappleBound
     public sealed class Plugin : BaseUnityPlugin
     {
         internal const string Guid = "mks.whiteknuckle.grapplebound";
-        internal const string Version = "0.1.30";
+        internal const string Version = "0.1.31";
         internal static ManualLogSource Log;
-        internal static Sprite Icon, ItemIcon, InfusionIcon, InfusionCard;
+        internal static Sprite Icon, InfusionIcon, InfusionCard;
         private Harmony harmony;
 
         private void Awake()
         {
             Log = Logger;
-            ItemIcon = LoadIcon("GrappleBound.Binding.png", "GrappleBoundItem");
-            Icon = LoadIcon("GrappleBound.BindingFrame.png", "GrappleBoundIcon", 100f);
-            InfusionIcon = LoadIcon("GrappleBound.Infusion.png", "DeltaPitonInfusion", 100f);
-            InfusionCard = LoadIcon("GrappleBound.InfusionCard.png", "DeltaPitonInfusionCard", 100f);
+            Icon = LoadIcon("GrappleBound.BindingFrame.png", "GrappleBoundIcon");
+            InfusionIcon = LoadIcon("GrappleBound.Infusion.png", "DeltaPitonInfusion");
+            InfusionCard = LoadIcon("GrappleBound.InfusionCard.png", "DeltaPitonInfusionCard");
             harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(Plugin).Assembly);
             Run.Register();
             Logger.LogInfo("GrappleBound loaded");
         }
 
-        private static Sprite LoadIcon(string resource, string name, float pixelsPerUnit = 256f)
+        private static Sprite LoadIcon(string resource, string name)
         {
             var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             using (var stream = typeof(Plugin).Assembly.GetManifestResourceStream(resource))
@@ -43,7 +42,7 @@ namespace GrappleBound
             texture.filterMode = FilterMode.Point;
             texture.wrapMode = TextureWrapMode.Clamp;
             var sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height),
-                new Vector2(.5f, .5f), pixelsPerUnit, 0, SpriteMeshType.FullRect);
+                new Vector2(.5f, .5f), 100f, 0, SpriteMeshType.FullRect);
             sprite.name = texture.name;
             DontDestroyOnLoad(texture);
             DontDestroyOnLoad(sprite);

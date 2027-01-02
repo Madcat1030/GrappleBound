@@ -146,7 +146,7 @@ namespace GrappleBound
                 if (!data.itemTags.Contains("artifact")) data.itemTags.Add("artifact");
                 var tags = bound.GetTagger();
                 tags?.AddTag("Artifact");
-                data.normalSprite = Plugin.ItemIcon;
+                data.normalSprite = Plugin.Icon;
                 var entity = bound.GetComponent<GameEntity>();
                 if (entity != null)
                 {
@@ -165,7 +165,6 @@ namespace GrappleBound
                 assets.spriteAssets.Add(Plugin.InfusionIcon);
                 assets.spriteAssets.Add(Plugin.InfusionCard);
                 assets.spriteAssets.Add(Plugin.Icon);
-                assets.spriteAssets.Add(Plugin.ItemIcon);
                 Object.DontDestroyOnLoad(assets);
                 CL_AssetManager.AddNewDatabase(Plugin.Guid, assets);
                 template = bound;

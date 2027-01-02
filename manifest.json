@@ -1,6 +1,6 @@
 {
   "name": "GrappleBound",
-  "version_number": "0.1.30",
+  "version_number": "0.1.31",
   "website_url": "https://github.com/Madcat1030/GrappleBound",
   "description": "You can barely walk or climb, and jumping is out of the question. But hey, at least you've got a pair of highly experimental pitons from the Delta labs. Don't lose them.",
   "dependencies": [
