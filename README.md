@@ -37,7 +37,7 @@ Starts you with a pair of Bound Grapple Pitons, and severely debuffs your other 
 
 ## New Perk: Bound Piton Infusion
 
-This premium perk only only appears if you own at least one Bound Grapple Piton. It gives Bound Grapple Pitons two new abilities: Recall and BlinkShot.
+This premium perk only appears if you own at least one Bound Grapple Piton. It gives Bound Grapple Pitons two new abilities: Recall and BlinkShot.
 
 - **Recall** a Bound Grapple Piton mid-flight by tapping the drop key for that hand. This can be done before or after it anchors, as long as you aren't completely reeled in.
 - **BlinkShot** is ready when the target indicator flashes green. Release Grab before the piton anchors or reaches maximum range to blink there, gaining some momentum and a brief moment of reduced gravity.
@@ -49,7 +49,7 @@ This premium perk only only appears if you own at least one Bound Grapple Piton.
 
 The Grapple Bound binding will affect perk chances.
 - **Piton Enthusiast** is much more likely.
-- **Delta Piton Infusion** is extremely likely.
+- **Bound Piton Infusion** is extremely likely.
 - **Elastic Limbs** and **Arboreal Proportions** are both slightly more likely.
 
 Without Grapple Bound, there are no changes to perk weights.
