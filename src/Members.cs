@@ -15,7 +15,6 @@ namespace GrappleBound
         internal static MethodInfo Method(Type type, string name) =>
             type.GetMethod(name, Flags) ?? throw new MissingMethodException(type.FullName, name);
 
-        // Check the whole method before changing any instructions.
         internal static bool MatchExactly(this CodeMatcher code, string patch, int expected, params CodeMatch[] pattern)
         {
             int count = 0;

@@ -4,7 +4,6 @@ namespace GrappleBound
     {
         internal const string Warning = "Don't lose them.";
 
-        // Trinket.GetDescription supplies the heading and a gray line for flavor text.
         internal const string Picker =
             "You can barely walk or climb, and jumping is out of the question. " +
             "But hey, at least you've got a pair of highly experimental pitons from the Delta labs.";
@@ -14,8 +13,7 @@ namespace GrappleBound
             "This highly experimental Piton from the Delta Labs can be reused. " +
             "A small label reads \"Work In Progress, do not lose.\"";
 
-        // UI_Perk_Icon supplies the heading and excludes flavorText. Perk.GetDescription
-        // inserts the native sign colors and one space in place of each (-) or (+).
+        // Perk.GetDescription colors the signs and adds a space after each one.
         private const string Stats =
             "<color=white>(-)20% Reach\n" +
             "(-)75% Climb Speed\n" +

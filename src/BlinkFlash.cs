@@ -16,13 +16,12 @@ namespace GrappleBound
             flash = null;
             if (blink == null) return;
 
-            // Clone the Partial Awakening teleport FX so we don't tint the original.
             flash = JsonUtility.FromJson<FXManager.FXData>(JsonUtility.ToJson(blink.teleportFX));
             flash.affectColor = true;
             flash.worldTint = Tint(Color.white);
             flash.brightCol = Tint(flash.brightCol);
             flash.minCol = Tint(flash.minCol);
-            // The module subtracts decay per second. FlashFXData takes seconds.
+            // FlashFXData expects seconds. The perk stores a decay rate.
             duration = 1f / blink.teleportFXDecay;
         }
 

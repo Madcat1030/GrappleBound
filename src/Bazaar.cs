@@ -17,8 +17,7 @@ namespace GrappleBound
             return regular + 2;
         }
 
-        // Replace only CeilToInt(item.worth * recycleRatio). The currency, disk
-        // and delayed deposit multiplier paths still belong to the recycler.
+        // Currency and disks use separate payout formulas.
         internal static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
             var code = new CodeMatcher(instructions);
@@ -41,11 +40,10 @@ namespace GrappleBound
         {
             var inventory = Inventory.instance;
             if (inventory == null) return false;
-            // GetItems includes hands, loose items, pockets and extra pouches.
             int carried = inventory.GetItems().Distinct().Count(Equipment.IsBoundPiton);
             if (carried >= 2) return true;
 
-            // Count distinct wall anchors held in hands (items leave the hand when latched).
+            // Latched pitons leave inventory. Both hands can grip the same anchor.
             var hands = ENT_Player.playerObject?.hands;
             return hands != null && carried + hands.Select(Flight.HeldAnchor)
                 .Where(anchor => anchor != null).Distinct().Count() >= 2;
@@ -57,14 +55,12 @@ namespace GrappleBound
             var piton = Equipment.Prefab;
             if (groups == null || piton == null || HasPair() || groups.Any(g => g.trades.Any(t => t.item == piton))) return;
 
-            // One candidate alongside regular grapples, or with the other tools if absent.
             var pool = groups.Where(g => g.spawnLocations.Count > 0 && g.trades.Count > 0)
                 .OrderByDescending(g => g.trades.Any(t => t.item?.itemData?.handItemAsset is HandItem_Shoot_Grapple))
                 .ThenByDescending(g => g.trades.Count(t => t.item?.itemData?.handItemAsset is HandItem_Shoot or HandItem_Piton))
                 .ThenByDescending(g => g.trades.Count).FirstOrDefault();
             if (pool == null) return;
 
-            // Clone the trade group so we don't mutate the shared template.
             var local = new Group {
                 spawnLocations = pool.spawnLocations,
                 trades = new List<Group.Trade>(pool.trades) {

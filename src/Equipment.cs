@@ -15,7 +15,6 @@ namespace GrappleBound
         private static bool building;
         private static bool reported;
 
-        // Check item ID so normal grapples stay unaffected.
         internal static bool Special(HandItem_Shoot_Grapple launcher)
             => Rules.IsOurs(launcher.item?.prefabName);
 
@@ -27,18 +26,15 @@ namespace GrappleBound
 
         internal static List<Item_Object> Pair()
         {
-            // Native Trinket.Activate calls GetClone on each entry separately.
+            // Trinket.Activate clones each entry separately.
             return Ensure() ? new List<Item_Object> { template, template } : new List<Item_Object>();
         }
 
         internal static void CompletePair(ENT_Player player, Inventory inventory, List<Item> incoming)
         {
-            // The game keeps savewithdisk items. Count the incoming bag and the
-            // items already loaded from pockets and pouches, once per instance.
             int carried = incoming.Union(inventory.GetItems()).Count(IsBoundPiton);
             if (carried >= 2 || template == null) return;
 
-            // Use the same stored pose convention as the native replacement hammer.
             var facing = Quaternion.LookRotation(-player.transform.forward + Vector3.up * 0.5f);
             for (int i = carried; i < 2; i++)
             {
@@ -74,8 +70,7 @@ namespace GrappleBound
             perk.canStack = false;
             perk.stackAmount = perk.stackMax = 1;
             perk.removeOnCleanse = false;
-            // Both hand reach and grapple range read addReach. Let the saved perk
-            // own one persistent modifier so other reach bonuses combine normally.
+            // Hand reach and grapple range both read addReach.
             perk.useBuff = true;
             perk.useBaseBuff = false;
             perk.buff = new BuffContainer
@@ -128,7 +123,6 @@ namespace GrappleBound
                 autoSettings = FindAutoSettings(items);
                 RechargeFeedback.Prepare(db, items);
 
-                // Clone under an inactive parent so the template stays inert.
                 root = new GameObject("Grapple Bound templates");
                 root.SetActive(false);
                 Object.DontDestroyOnLoad(root);
@@ -146,7 +140,7 @@ namespace GrappleBound
                 data.executionModules = new List<ItemExecutionModule>(data.executionModules) { new RechargeFeedback() };
                 data.itemTags = data.itemTags == null ? new List<string>() : new List<string>(data.itemTags);
                 if (!data.itemTags.Contains("savewithdisk")) data.itemTags.Add("savewithdisk");
-                // Auto Piton checks the return template's object and item tags before cloning it.
+                // Auto Piton checks both object and item tags before cloning.
                 if (!data.itemTags.Contains("artifact")) data.itemTags.Add("artifact");
                 var tags = bound.GetTagger();
                 tags?.AddTag("Artifact");
@@ -155,8 +149,7 @@ namespace GrappleBound
                 if (entity != null)
                 {
                     entity.entityPrefabID = Rules.ItemId;
-                    // The starter has already been specialized. Exclude it from further
-                    // random item swaps, both at trinket activation and on a later drop.
+                    // The game can reroll items on grant or drop.
                     tags?.AddTag("Replaced");
                 }
                 bound.gameObject.SetActive(true);
@@ -205,8 +198,6 @@ namespace GrappleBound
                 }
             }
 
-            // A perk modifier can override jump strain, supply a different return
-            // grant, or do both. The ordinary pull keeps the original grant.
             var enthusiast = hold?.modules?.OfType<HandholdModule_PerkModifier>()
                 .FirstOrDefault(m => m.enabled && m.perkId == Infusion.Enthusiast);
             var jump = FindGrant(enthusiast?.submodules, false) ?? pull;
@@ -215,8 +206,7 @@ namespace GrappleBound
 
         internal static void ChargeRecovery(ENT_Player.Hand hand, bool byJump)
         {
-            // ENT_Player.Jump reads this after OnPlayerJump and applies grip buffs
-            // and the two-hand discount itself. Only the fixed fee is charged here.
+            // Jump applies grip buffs and the two-hand discount after OnPlayerJump.
             if (byJump && autoSettings.jumpStrain is float strain && hand.handhold != null)
                 hand.handhold.jumpStrainMult = strain;
             var grant = byJump ? autoSettings.jump : autoSettings.pull;
@@ -245,8 +235,7 @@ namespace GrappleBound
 
         internal static Flight.ReturnModule MakeReturn()
         {
-            // Grip attaches this once the tether is spent. Jump drops the hand even
-            // when an Auto Piton's time or stamina check would refuse the item.
+            // Jump releases the grip even if the Auto Piton stamina check fails.
             var g = new Flight.ReturnModule {
                 id = Rules.Binding, enabled = true, releaseCondition = Grant.ReleaseCondition.OnJump,
                 itemAsset = template, onlyOneHand = true, destroyOnRelease = true,

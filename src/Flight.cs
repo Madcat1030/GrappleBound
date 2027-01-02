@@ -42,9 +42,7 @@ namespace GrappleBound
             TipGlow.Attach(shot, tracked.anchor, tracked.grant);
         }
 
-        // Both an automatic reel and a later manual grab go through Hand.GrabHold.
-        // A released launcher may already have been destroyed by Unity. The wall
-        // projectile carries the identity, even if the other hand picks it up.
+        // The launcher may be destroyed before either hand grabs the anchor.
         internal static void Grip(ENT_Player.Hand hand)
         {
             var hold = hand?.handhold;
@@ -52,12 +50,9 @@ namespace GrappleBound
                 !flights.TryGetValue(shot, out var f) || !ReferenceEquals(f.anchor, hold) ||
                 !shot.HasHitSurface()) return;
 
-            // The range check can set recalling even after impact. A real miss
-            // never sticks, and RemoveItem clears the launcher before GrabHold.
+            // The range check can set recalling even after impact.
             if (ReferenceEquals(f.firedBy.inventoryHand?.currentItem, f.firedItem)) return;
             flights.Remove(shot);
-            // Permit the ordinary airborne jump callback even on a prefab
-            // that normally disallows jumping away from this type of grip.
             f.anchor.allowAirbornJump = true;
             f.anchor.dropOnJump = true;
             if (f.anchor.modules == null) f.anchor.modules = new List<HandholdModule>();
@@ -70,13 +65,12 @@ namespace GrappleBound
         internal static void AfterMove(Projectile_Grapple shot)
         {
             if (!flights.TryGetValue(shot, out var flight)) return;
-            // An abandoned anchor has no launcher or grip to carry its pending sizzle.
+            // An abandoned anchor still needs to play its recharge sound.
             if (flight.firedItem.hasBeenDestroyed) flight.grant.Update();
             else BlinkShot.AfterMove(flight.source, shot);
         }
 
-        // Sample the other hand at trigger press. Stamina loss or releasing fire
-        // can clear the grip before the native latch coroutine runs next frame.
+        // The other hand can lose its grip before the shot latches.
         internal static CL_Handhold HeldAnchor(ENT_Player.Hand hand)
         {
             if (hand == null || (hand.interactState != ENT_Player.InteractType.hanging &&
@@ -88,7 +82,6 @@ namespace GrappleBound
 
         internal static void OnGrapplePull(ENT_Player.Hand other, HandItem_Shoot_Grapple launcher, Projectile_Grapple shot)
         {
-            // This runs at the game's forced DropHand, after it committed to a pull.
             if (shot == null || !shot.HasHitSurface()) return;
             Recover(other, launcher, shot);
         }
@@ -133,13 +126,11 @@ namespace GrappleBound
                 if (!Available) return;
                 var previous = hand.inventoryHand?.currentItem;
                 base.OnJump(player, hand, hasJumped);
-                // The native handhold is destroyed next frame. Hide its light immediately.
                 var current = hand.inventoryHand?.currentItem;
                 returned = !ReferenceEquals(previous, current) && Rules.IsOurs(current?.prefabName);
                 if (!returned) return;
                 BlinkShot.Retrieved((HandItem_Shoot_Grapple)current.GetHandItem(), pending?.ReadyAt ?? 0f);
-                // DamageGripStrength can drop an exhausted hand mid-callback.
-                // Jump still reads its handhold after OnJump, then releases it.
+                // Draining stamina can drop the grip mid-callback.
                 Equipment.ChargeRecovery(hand, byJump);
             }
         }

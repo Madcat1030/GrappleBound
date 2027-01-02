@@ -68,7 +68,7 @@ namespace GrappleBound
             shot._OnProjectileHit += use.CaptureImpact;
         }
 
-        // The native hit callback runs just before the piton sticks and loses its velocity.
+        // Impact zeroes velocity just after this callback.
         private void CaptureImpact(Projectile shot, RaycastHit hit, ObjectTagger tagger)
         {
             if (!ReferenceEquals(head, shot)) return;
@@ -76,8 +76,7 @@ namespace GrappleBound
             impact = hit.distance > 0f ? hit : default;
         }
 
-        // Decide once, immediately after projectile physics. The launcher can update
-        // a frame later, by which time the player may have changed their grip.
+        // Grab can change before the launcher updates on the next frame.
         internal static void AfterMove(HandItem_Shoot_Grapple gun, Projectile_Grapple shot)
         {
             if (gun == null || !uses.TryGetValue(gun, out var use) || use.mode != Mode.Flying ||
@@ -123,8 +122,7 @@ namespace GrappleBound
             return true;
         }
 
-        // The other launcher may already have updated this frame, or may have
-        // its own blink queued. Clear its real tether before moving the player.
+        // Both launchers can queue a blink in the same frame.
         private static readonly System.Reflection.FieldInfo Tether = Members.Field(typeof(HandItem_Shoot_Grapple), "grappleProjectile");
         private static readonly System.Reflection.FieldInfo Latched = Members.Field(typeof(HandItem_Shoot_Grapple), "hasHit");
 
@@ -153,7 +151,6 @@ namespace GrappleBound
             !uses.TryGetValue(gun, out var use) || (use.mode != Mode.Cancelled &&
                 (use.charge == null || CL_GameManager.gMan.GetGameTime() >= use.charge.OnlineAt));
 
-        // Leave the native range raycast and the lamp's smoothing in place.
         private void UpdateVisuals(HandItem_Shoot_Grapple gun, float now, bool infused)
         {
             bool locked = now < charge.OnlineAt;

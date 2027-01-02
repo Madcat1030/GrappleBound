@@ -6,11 +6,8 @@ namespace GrappleBound
     {
         internal static bool Visible(Projectile_Grapple shot, CL_Handhold anchor, Flight.ReturnModule grant)
         {
-            // This is local to the exact anchor, even after Flight.Grip removes
-            // its range tracker. GetInUse stays true until the last hand leaves.
             if (shot == null || anchor == null || !grant.Available || anchor.GetInUse()) return false;
-            // On a missed shot the game clears the collision mask while reeling
-            // the head back. An embedded head no longer needs collision checks.
+            // The game clears hitMask when reeling in a miss.
             return shot.HasHitSurface() || shot.hitMask.value != 0;
         }
 

@@ -39,8 +39,7 @@ namespace GrappleBound
         }
     }
 
-    // Capture the equipped model before its first animation tick. Only the
-    // piton layers are under ItemItems Sprite. Fingers and hand are siblings.
+    // The hand sprites are siblings of the piton layers.
     [DefaultExecutionOrder(200)]
     internal sealed class OfflineArt : MonoBehaviour
     {
@@ -55,7 +54,7 @@ namespace GrappleBound
             still.layers = art.GetComponentsInChildren<SpriteRenderer>(true).Select(r => (r, r.sprite)).ToArray();
         }
 
-        // Leave the animator running for the catch, use reset and buffered pocket.
+        // The animator still handles catching and pocketing.
         private void LateUpdate()
         {
             foreach (var (renderer, frame) in layers)
@@ -109,7 +108,6 @@ namespace GrappleBound
             ref Projectile_Grapple ___grappleProjectile, ref bool ___hasHit)
             => BlinkShot.Tick(__instance, ref ___grappleProjectile, ref ___hasHit);
 
-        // Recover an anchored piton just before the other hand is forced off it.
         internal static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
             var code = new CodeMatcher(instructions);

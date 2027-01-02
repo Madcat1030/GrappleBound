@@ -40,7 +40,7 @@ namespace GrappleBound
             return 0f;
         }
 
-        // Retrieving a piton can overlap the last second of its BlinkShot recharge.
+        // Retrieval and BlinkShot cooldowns can overlap.
         internal void SetDeadlines(float onlineAt, float readyAt)
         {
             if (OnlineAt != onlineAt)
@@ -75,8 +75,7 @@ namespace GrappleBound
 
         internal static void Prepare(WKAssetDatabase db, List<Item_Object> items)
         {
-            // StartShoot plays item:noAmmo before setting the throw trigger.
-            // Read the prefab's clip directly, without initializing its audio handler.
+            // The empty machine gun plays item:noAmmo just before the throw.
             click = null;
             foreach (var item in items)
             {

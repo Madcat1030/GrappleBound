@@ -1,4 +1,3 @@
-"""Check release inputs without distributing White Knuckle's assemblies."""
 import json
 import struct
 import subprocess

@@ -39,7 +39,6 @@ namespace GrappleBound
             }
             catch (Exception e)
             {
-                // A visual failure must never interrupt a launched shot or retrieval.
                 if (!warned) Plugin.Log.LogWarning("Bound piton tip glow unavailable. " + e.Message);
                 warned = true;
             }
@@ -83,13 +82,11 @@ namespace GrappleBound
                 return;
             }
 
-            // The projectile root is the impact point. The tether stretches to
-            // the launcher, and the handle slides along it after release.
             var t = halo.transform;
             var cam = Camera.main;
             var tip = shot.transform.position;
             t.rotation = cam != null ? cam.transform.rotation : transform.rotation;
-            // Move slightly towards the eye on impact to avoid wall clipping.
+            // Offset the glow to prevent wall clipping.
             t.position = cam != null && shot.HasHitSurface()
                 ? tip + (cam.transform.position - tip).normalized * .045f : tip;
             const float width = .42f;
