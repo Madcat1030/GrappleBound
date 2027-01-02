@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 using UnityEngine;
@@ -11,64 +10,50 @@ namespace GrappleBound
         // ENT_Player.AddForce divides by 10 and Movement scales by 175.
         private const float SpeedPerForce = 175f / 10f;
         private static readonly System.Reflection.FieldInfo Velocity = Members.Field(typeof(Projectile), "velocity");
-        private const string ChargeKey = "mksDeltaReady";
+        private const float RetrievalTime = 1f;
         internal const int LockTime = 5, RechargeTime = 15;
         private static readonly Color Cyan = new Color(.06f, .72f, .78f);
         private static readonly Color Green = new Color(.03f, 1f, .48f);
         private static ConditionalWeakTable<HandItem_Shoot_Grapple, BlinkShot> uses =
             new ConditionalWeakTable<HandItem_Shoot_Grapple, BlinkShot>();
 
-        private enum Mode { Grapple, Flying, Blink, Cancelled }
-        internal enum Phase { Locked, GrappleOnly, Ready }
+        private enum Mode { Grapple, Flying, Blink, Recall, Unhook, Cancelled }
         private Mode mode;
         private CL_Handhold previous;
         private Projectile_Grapple head;
         private Vector3 origin, endpoint, velocity;
         private RaycastHit impact;
-        private float readyAt;
+        private RechargeFeedback charge;
         private OfflineArt art;
-        private bool recall;
+        private (Color inRange, Color outRange)? normalLamp;
 
         internal static void Reset() => uses = new ConditionalWeakTable<HandItem_Shoot_Grapple, BlinkShot>();
 
-        internal static float ReadCharge(Item item)
-        {
-            if (!Rules.IsOurs(item.prefabName)) return 0f;
-            float.TryParse(item.GetFirstDataStringByType(ChargeKey).ToString(), NumberStyles.Float,
-                CultureInfo.InvariantCulture, out float deadline);
-            return deadline;
-        }
-
-        internal static void StoreCharge(Item item, float deadline)
-        {
-            item.SetFirstDataStringsofType(ChargeKey, deadline.ToString("R", CultureInfo.InvariantCulture));
-            foreach (var module in item.executionModules)
-                if (module is RechargeFeedback feedback) feedback.Schedule(deadline);
-        }
-
-        internal static Phase PhaseAt(float readyAt, float now)
-        {
-            if (now >= readyAt) return Phase.Ready;
-            return readyAt - now > RechargeTime - LockTime ? Phase.Locked : Phase.GrappleOnly;
-        }
-
         private static BlinkShot State(HandItem_Shoot_Grapple gun) =>
             uses.GetValue(gun, g => new BlinkShot {
-                readyAt = ReadCharge(g.item), art = g.GetComponent<OfflineArt>()
+                charge = Equipment.Special(g) ? RechargeFeedback.For(g.item) : null,
+                art = g.GetComponent<OfflineArt>()
             });
+
+        internal static void Retrieved(HandItem_Shoot_Grapple gun, float blinkReadyAt)
+        {
+            var use = State(gun);
+            float now = CL_GameManager.gMan.GetGameTime();
+            use.charge.ShutDown(now + RetrievalTime, blinkReadyAt);
+            use.UpdateVisuals(gun, now, Infusion.Active(gun.hand.GetPlayer()));
+        }
 
         internal static bool Begin(HandItem_Shoot_Grapple gun)
         {
             var previous = Flight.HeldAnchor(gun.hand.GetOtherHand());
-            bool infused = Equipment.Special(gun) && Infusion.Active(gun.hand.GetPlayer());
-            if (!infused && previous == null && !uses.TryGetValue(gun, out _)) return true;
+            if (!Equipment.Special(gun) && previous == null && !uses.TryGetValue(gun, out _)) return true;
             var use = State(gun);
-            var phase = infused ? PhaseAt(use.readyAt, CL_GameManager.gMan.GetGameTime()) : Phase.GrappleOnly;
-            if (phase == Phase.Locked) return false;
+            float now = CL_GameManager.gMan.GetGameTime();
+            if (use.charge != null && now < use.charge.OnlineAt) return false;
             use.previous = previous;
             use.head = null;
-            use.recall = false;
-            use.mode = phase == Phase.Ready ? Mode.Flying : Mode.Grapple;
+            bool canBlink = use.charge != null && now >= use.charge.ReadyAt && Infusion.Active(gun.hand.GetPlayer());
+            use.mode = canBlink ? Mode.Flying : Mode.Grapple;
             return true;
         }
 
@@ -96,7 +81,7 @@ namespace GrappleBound
         internal static void AfterMove(HandItem_Shoot_Grapple gun, Projectile_Grapple shot)
         {
             if (gun == null || !uses.TryGetValue(gun, out var use) || use.mode != Mode.Flying ||
-                !ReferenceEquals(use.head, shot) || use.recall || gun.recalling || CL_GameManager.gMan.isPaused) return;
+                !ReferenceEquals(use.head, shot) || gun.recalling || CL_GameManager.gMan.isPaused) return;
 
             bool wall = shot.HasHitSurface();
             var offset = shot.transform.position - use.origin;
@@ -133,7 +118,8 @@ namespace GrappleBound
         {
             if (!uses.TryGetValue(gun, out var use) || use.head == null ||
                 !Infusion.Active(gun.hand.GetPlayer())) return false;
-            use.recall = true;
+            // Impact can occur between the Drop input and the launcher's next tick.
+            use.mode = use.head.HasHitSurface() ? Mode.Unhook : Mode.Recall;
             return true;
         }
 
@@ -164,19 +150,31 @@ namespace GrappleBound
         }
 
         internal static bool CanDispatch(HandItem_Shoot_Grapple gun) =>
-            !uses.TryGetValue(gun, out var use) || use.mode != Mode.Cancelled;
+            !uses.TryGetValue(gun, out var use) || (use.mode != Mode.Cancelled &&
+                (use.charge == null || CL_GameManager.gMan.GetGameTime() >= use.charge.OnlineAt));
 
         // Leave the native range raycast and the lamp's smoothing in place.
-        private void UpdateVisuals(HandItem_Shoot_Grapple gun, float now)
+        private void UpdateVisuals(HandItem_Shoot_Grapple gun, float now, bool infused)
         {
-            var phase = PhaseAt(readyAt, now);
-            if (art != null) art.enabled = phase == Phase.Locked;
-            if (phase == Phase.Locked)
+            bool locked = now < charge.OnlineAt;
+            if (art != null) art.enabled = locked;
+            if (!locked && !infused)
+            {
+                if (normalLamp.HasValue)
+                {
+                    (gun.inRangeColor, gun.outRangeColor) = normalLamp.Value;
+                    normalLamp = null;
+                }
+                return;
+            }
+
+            normalLamp ??= (gun.inRangeColor, gun.outRangeColor);
+            if (locked)
             {
                 gun.inRangeColor = gun.outRangeColor = Color.red;
                 return;
             }
-            bool flash = phase == Phase.Ready && now % .65f < .19f;
+            bool flash = now >= charge.ReadyAt && now % .65f < .19f;
             gun.inRangeColor = flash ? Green : Cyan;
             gun.outRangeColor = flash ? Green : Color.black;
         }
@@ -185,23 +183,14 @@ namespace GrappleBound
         {
             if (!Equipment.Special(gun)) return true;
             var player = gun.hand.GetPlayer();
-            if (!Infusion.Active(player))
-            {
-                if (uses.TryGetValue(gun, out var previous) && previous.art != null && previous.art.enabled)
-                {
-                    previous.art.enabled = false;
-                    gun.inRangeColor = Cyan;
-                    gun.outRangeColor = Color.red;
-                }
-                return true;
-            }
             var use = State(gun);
             var game = CL_GameManager.gMan;
             if (game.isPaused) return false;
             float now = game.GetGameTime();
-            use.UpdateVisuals(gun, now);
-            if (shot == null || !ReferenceEquals(use.head, shot)) return true;
-            if (use.recall)
+            bool infused = Infusion.Active(player);
+            use.UpdateVisuals(gun, now, infused);
+            if (!infused || shot == null || !ReferenceEquals(use.head, shot)) return true;
+            if (use.mode == Mode.Recall || use.mode == Mode.Unhook)
             {
                 use.Rewind(gun, ref shot, ref hasHit);
                 return true;
@@ -224,9 +213,8 @@ namespace GrappleBound
                         new BuffContainer.Buff { id = "addGravity", maxAmount = -.8f }
                     }
                 });
-                use.readyAt = now + RechargeTime;
-                StoreCharge(gun.item, use.readyAt);
-                use.UpdateVisuals(gun, now);
+                use.charge.ShutDown(now + LockTime, now + RechargeTime);
+                use.UpdateVisuals(gun, now, infused);
                 BlinkFlash.Play();
                 RechargeFeedback.Blink(player.transform);
             }
@@ -244,16 +232,18 @@ namespace GrappleBound
 
         private void Catch(HandItem_Shoot_Grapple gun, Projectile_Grapple shot)
         {
+            bool unhook = mode == Mode.Unhook || (mode == Mode.Grapple && shot.HasHitSurface());
             shot._OnProjectileHit -= CaptureImpact;
             Flight.Forget(shot);
             shot.enabled = false;
             UnityEngine.Object.Destroy(shot.gameObject);
             head = null;
-            gun.recalling = recall = false;
+            gun.recalling = false;
             mode = Mode.Grapple;
             previous = null;
             gun.anim.SetBool("Grappling", false);
             gun.Recharge();
+            if (unhook && charge != null) Retrieved(gun, charge.ReadyAt);
         }
     }
 

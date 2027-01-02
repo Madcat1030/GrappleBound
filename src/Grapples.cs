@@ -99,8 +99,7 @@ namespace GrappleBound
     [HarmonyPatch(typeof(Projectile_Grapple), nameof(Projectile_Grapple.Update))]
     internal static class GrappleEndpoint
     {
-        internal static void Postfix(Projectile_Grapple __instance) =>
-            BlinkShot.AfterMove(Flight.Launcher(__instance), __instance);
+        internal static void Postfix(Projectile_Grapple __instance) => Flight.AfterMove(__instance);
     }
 
     [HarmonyPatch(typeof(HandItem_Shoot_Grapple), nameof(HandItem_Shoot_Grapple.Update))]

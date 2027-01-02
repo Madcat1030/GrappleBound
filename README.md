@@ -20,6 +20,7 @@ A custom new item and related perk & binding.
 - **Hold Grab** to fire and reel yourself in. Just like a normal Grapple Piton.
 - **Press Jump** to retrieve fully reeled in/anchored Pitons you are holding. This costs the same stamina as removing an Auto Piton.
 - **Grapple with your other hand** to retrieve an anchored Bound Piton in your other hand.
+- **1 Second cooldown** after retrieving. Indicator goes red during this period.
 
 Bound pitons have **75% of a regular piton's base range**. They gain more distance from reach upgrades. At normal player size, **+100% additional reach** brings them even with regular pitons. Beyond that, they reach even farther than a normal Grapple Piton.
 

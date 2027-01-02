@@ -11,7 +11,7 @@ namespace GrappleBound
     public sealed class Plugin : BaseUnityPlugin
     {
         internal const string Guid = "mks.whiteknuckle.grapplebound";
-        internal const string Version = "0.2.0";
+        internal const string Version = "0.2.2";
         internal static ManualLogSource Log;
         internal static Sprite Icon, InfusionIcon, InfusionCard;
         private Harmony harmony;
