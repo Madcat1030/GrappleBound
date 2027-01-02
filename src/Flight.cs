@@ -148,9 +148,7 @@ namespace GrappleBound
                 // DamageGripStrength can drop an exhausted hand mid-callback.
                 // Jump still reads its handhold after OnJump, then releases it.
                 Equipment.ChargeRecovery(hand, byJump);
-                if (!Infusion.Active(player)) return;
-                Infusion.SetVariant(current, true);
-                if (readyAt > 0f) BlinkShot.StoreCharge(current, readyAt);
+                if (readyAt > 0f && Infusion.Active(player)) BlinkShot.StoreCharge(current, readyAt);
             }
         }
     }

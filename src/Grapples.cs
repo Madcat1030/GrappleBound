@@ -12,7 +12,6 @@ namespace GrappleBound
         internal static void Postfix(Item_Object __instance)
         {
             if (!Rules.IsOurs(__instance.itemData?.prefabName)) return;
-            Infusion.SetVariant(__instance.itemData, Infusion.Active(ENT_Player.playerObject));
             BoundOutline.Apply(__instance);
         }
     }
@@ -34,11 +33,6 @@ namespace GrappleBound
         internal static void Postfix(HandItem_Shoot_Grapple __instance)
         {
             if (!Equipment.Special(__instance)) return;
-            Infusion.SetVariant(__instance.item, Infusion.Active(__instance.hand.GetPlayer()));
-            // The held controller is a fresh instance. Read the shared prefab only,
-            // so equipping the same item again never compounds the reduction.
-            if (__instance.item.handItemAsset is HandItem_Shoot_Grapple prefab)
-                __instance.maxProjectileRange = prefab.maxProjectileRange * Rules.BoundBaseRangeFactor;
             __instance.canUseWhileHanging = true;
             __instance.inRangeColor = new Color(.06f, .72f, .78f);
             OfflineArt.Capture(__instance);
@@ -74,20 +68,25 @@ namespace GrappleBound
     {
         internal static void Postfix(HandItem_Shoot_Grapple __instance, ref float __result)
         {
-            if (!Equipment.Special(__instance) ||
-                !(__instance.item.handItemAsset is HandItem_Shoot_Grapple prefab)) return;
+            if (!Equipment.Special(__instance)) return;
             var hand = __instance.hand;
             var player = hand.GetPlayer();
+            if (!Run.Affects(player))
+            {
+                __result *= Rules.BoundBaseRangeFactor;
+                return;
+            }
+
+            // With the binding, reduce only the base and let reach upgrades close the gap.
+            float gap = __instance.maxProjectileRange * (1f - Rules.BoundBaseRangeFactor);
+            __result -= gap;
             if (player.interactDistance <= 0f) return;
 
             // Both distances include player size. Measure the extra metres against
             // one normal arm length so smaller hands keep their smaller gains.
-            float start = player.GetBaseInteractDistance();
-            if (Run.Affects(player)) start *= 1f + Rules.ReachPenalty;
+            float start = player.GetBaseInteractDistance() * (1f + Rules.ReachPenalty);
             float gain = player.GetInteractDistance(hand.id) - start;
-            if (gain > 0f)
-                __result += (prefab.maxProjectileRange - __instance.maxProjectileRange) *
-                    (gain / player.interactDistance);
+            if (gain > 0f) __result += gap * (gain / player.interactDistance);
         }
     }
 

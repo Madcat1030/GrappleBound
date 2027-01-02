@@ -11,7 +11,7 @@ namespace GrappleBound
     public sealed class Plugin : BaseUnityPlugin
     {
         internal const string Guid = "mks.whiteknuckle.grapplebound";
-        internal const string Version = "0.1.25";
+        internal const string Version = "0.1.30";
         internal static ManualLogSource Log;
         internal static Sprite Icon, ItemIcon, InfusionIcon, InfusionCard;
         private Harmony harmony;
@@ -20,7 +20,7 @@ namespace GrappleBound
         {
             Log = Logger;
             ItemIcon = LoadIcon("GrappleBound.Binding.png", "GrappleBoundItem");
-            Icon = LoadIcon("GrappleBound.BindingFrame.png", "GrappleBoundIcon");
+            Icon = LoadIcon("GrappleBound.BindingFrame.png", "GrappleBoundIcon", 100f);
             InfusionIcon = LoadIcon("GrappleBound.Infusion.png", "DeltaPitonInfusion", 100f);
             InfusionCard = LoadIcon("GrappleBound.InfusionCard.png", "DeltaPitonInfusionCard", 100f);
             harmony = new Harmony(Guid);

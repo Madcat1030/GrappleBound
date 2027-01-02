@@ -27,7 +27,7 @@ With Grapple Bound, **Piton Enthusiast** is much more likely at the Experimental
 
 ## New Perk
 
-**Bound Piton Infusion** is a premium Perk new to this mod. It gives Bound Grapple Pitons recall and BlinkShot abilities. This Perk is only available with the Grapple Bound binding.
+**Bound Piton Infusion** is a premium Perk new to this mod. It gives Bound Grapple Pitons recall and BlinkShot abilities.
 
 - **BlinkShot** is ready when the target indicator flashes green. Release Grab before the piton anchors or reaches maximum range to blink there, gaining some momentum and a brief moment of reduced gravity.
 - A successful blink reels in your other active grapple. If there's no room to land, you'll hear the ready sound and keep your charge.

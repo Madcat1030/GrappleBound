@@ -228,6 +228,7 @@ namespace GrappleBound
                 StoreCharge(gun.item, use.readyAt);
                 use.UpdateVisuals(gun, now);
                 BlinkFlash.Play();
+                RechargeFeedback.Blink(player.transform);
             }
             else if (valid) RechargeFeedback.ReadySound(gun.tetherPosition ?? gun.transform);
             use.Rewind(gun, ref shot, ref hasHit);

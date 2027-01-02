@@ -19,6 +19,9 @@ namespace GrappleBound
         internal static bool Special(HandItem_Shoot_Grapple launcher)
             => Rules.IsOurs(launcher.item?.prefabName);
 
+        internal static bool IsBoundPiton(Item item) =>
+            Rules.IsOurs(item?.prefabName) && !item.hasBeenDestroyed;
+
         internal static Item_Object Prefab => Ensure() ? template : null;
         internal static Item RegularGrapple { get; private set; }
 
@@ -32,14 +35,7 @@ namespace GrappleBound
         {
             // The game keeps savewithdisk items. Count the incoming bag and the
             // items already loaded from pockets and pouches, once per instance.
-            bool infused = Infusion.Active(player);
-            int carried = 0;
-            foreach (var item in incoming.Union(inventory.GetItems()))
-            {
-                if (item == null || item.hasBeenDestroyed || !Rules.IsOurs(item.prefabName)) continue;
-                Infusion.SetVariant(item, infused);
-                carried++;
-            }
+            int carried = incoming.Union(inventory.GetItems()).Count(IsBoundPiton);
             if (carried >= 2 || template == null) return;
 
             // Use the same stored pose convention as the native replacement hammer.
@@ -49,7 +45,6 @@ namespace GrappleBound
                 var piton = template.itemData.GetClone();
                 piton.bagPosition = new Vector3(i == 0 ? -0.25f : 0.25f, 0f, 1f);
                 piton.bagRotation = facing * Quaternion.LookRotation(piton.upDirection);
-                Infusion.SetVariant(piton, infused);
                 incoming.Add(piton);
             }
         }
@@ -57,7 +52,7 @@ namespace GrappleBound
         internal static List<Perk> Perks() =>
             Ensure() ? new List<Perk> { binding } : new List<Perk>();
 
-        private static Perk CreateBinding()
+        private static Perk CreateBinding(WKAssetDatabase db)
         {
             var perk = ScriptableObject.CreateInstance<Perk>();
             perk.name = perk.id = Rules.PerkId;
@@ -66,6 +61,13 @@ namespace GrappleBound
             perk.flavorText = "";
             perk.icon = Plugin.Icon;
             perk.perkType = Perk.PerkType.binding;
+            var bindings = db.perkAssets.Where(p => p != null && p.perkType == Perk.PerkType.binding);
+            var native = bindings.FirstOrDefault(p => p.iconMat != null) ?? bindings.FirstOrDefault();
+            if (native != null)
+            {
+                perk.sortingCategory = native.sortingCategory;
+                perk.iconMat = native.iconMat;
+            }
             perk.spawnPool = Perk.PerkPool.never;
             perk.spawnSettings = new SpawnTable.SpawnSettings { spawnChance = 0f };
             perk.competitive = false;
@@ -132,7 +134,8 @@ namespace GrappleBound
                 if (ReferenceEquals(data, source.itemData) || data == null)
                     throw new InvalidOperationException("Invalid piton clone.");
                 data.prefabName = Rules.ItemId;
-                Infusion.SetVariant(data, false);
+                data.itemName = Rules.ItemName;
+                data.worth = 25;
                 data.itemAsset = bound;
                 data.allowCosmetics = false;
                 data.used = false;
@@ -153,7 +156,7 @@ namespace GrappleBound
                     tags?.AddTag("Replaced");
                 }
                 bound.gameObject.SetActive(true);
-                perk = CreateBinding();
+                perk = CreateBinding(db);
                 assets = ScriptableObject.CreateInstance<WKAssetDatabase>();
                 assets.id = Plugin.Guid;
                 assets.itemPrefabs.Add(bound.gameObject);

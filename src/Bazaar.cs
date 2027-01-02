@@ -7,17 +7,6 @@ using Group = ENV_RoachTrader.RoachTradeGroup;
 
 namespace GrappleBound
 {
-    // The trader clones the item before it applies its own discounts.
-    [HarmonyPatch(typeof(Item), nameof(Item.GetClone))]
-    internal static class PitonPrice
-    {
-        internal static void Postfix(Item __result)
-        {
-            if (Rules.IsOurs(__result?.prefabName))
-                Infusion.SetVariant(__result, Infusion.Active(ENT_Player.playerObject));
-        }
-    }
-
     [HarmonyPatch(typeof(ENV_Recycler), "Update")]
     internal static class Recycling
     {
@@ -25,7 +14,7 @@ namespace GrappleBound
         {
             if (!Rules.IsOurs(item.prefabName)) return Mathf.CeilToInt(item.worth * ratio);
             int regular = Mathf.CeilToInt(Equipment.RegularGrapple.worth * ratio);
-            return regular + (Infusion.Active(ENT_Player.playerObject) ? 4 : 2);
+            return regular + 2;
         }
 
         // Replace only CeilToInt(item.worth * recycleRatio). The currency, disk
@@ -53,9 +42,7 @@ namespace GrappleBound
             var inventory = Inventory.instance;
             if (inventory == null) return false;
             // GetItems includes hands, loose items, pockets and extra pouches.
-            int carried = inventory.GetItems()
-                .Where(i => i != null && !i.hasBeenDestroyed && Rules.IsOurs(i.prefabName))
-                .Distinct().Count();
+            int carried = inventory.GetItems().Distinct().Count(Equipment.IsBoundPiton);
             if (carried >= 2) return true;
 
             // Count distinct wall anchors held in hands (items leave the hand when latched).

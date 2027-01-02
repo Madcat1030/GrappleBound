@@ -22,10 +22,9 @@ namespace GrappleBound
             if (CL_GameManager.gMan?.IsReviving() != true) return;
             try
             {
-                var player = ENT_Player.playerObject;
-                if (!Run.Affects(player)) return;
                 Flight.EndPreviousLife();
-                Equipment.CompletePair(player, __instance, __0);
+                var player = ENT_Player.playerObject;
+                if (Run.Affects(player)) Equipment.CompletePair(player, __instance, __0);
             }
             catch (Exception)
             {

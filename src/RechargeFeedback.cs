@@ -9,6 +9,7 @@ namespace GrappleBound
     {
         private static AudioClip click;
         private static float clickVolume, clickPitch;
+        private static UT_AudioClipHandler.AudioSet warp;
         private static PerkModule_PlayerStates overwhelm;
 
         [System.NonSerialized] private Item owner;
@@ -71,6 +72,10 @@ namespace GrappleBound
                 break;
             }
 
+            var eye = items.Select(i => i.itemData.handItemAsset).OfType<HandItem_BlinkEye>().FirstOrDefault();
+            warp = eye?.GetComponent<UT_AudioClipHandler>()?.groups?.FirstOrDefault(g => g.name == "eye")?
+                .audioSets?.FirstOrDefault(s => s.name == "warp");
+
             overwhelm = db.perkAssets.FirstOrDefault(p => p != null && p.id == "Perk_Rho_Blessing_Overwhelm")?
                 .modules?.OfType<PerkModule_PlayerStates>().FirstOrDefault(m => m.buffMaxSound != null);
         }
@@ -85,10 +90,19 @@ namespace GrappleBound
             ReadySound(tip);
         }
 
-        internal static void ReadySound(Transform tip)
+        internal static void Blink(Transform player)
+        {
+            if (warp?.clips?.Count > 0)
+                AudioManager.PlaySound(warp.GetClip(), player, Random.Range(warp.minVolume, warp.maxVolume) * .85f,
+                    warp.GetPitch(), warp.spatialBlend, reverbMix: warp.reverbZoneMix,
+                    mixerGroup: warp.useCustomMixerGroup ? warp.customMixerGroup : null);
+            ReadySound(player, .45f);
+        }
+
+        internal static void ReadySound(Transform tip, float volume = .75f)
         {
             if (overwhelm?.buffMaxSound != null)
-                AudioManager.PlaySound(overwhelm.buffMaxSound, tip, overwhelm.buffMaxSoundVolume * .75f);
+                AudioManager.PlaySound(overwhelm.buffMaxSound, tip, overwhelm.buffMaxSoundVolume * volume);
         }
     }
 }

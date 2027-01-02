@@ -9,7 +9,10 @@ namespace GrappleBound
             "You can barely walk or climb, and jumping is out of the question. " +
             "But hey, at least you've got a pair of highly experimental pitons from the Delta labs.";
 
-        internal const string ForSale = "<color=#36F3FF>" + Rules.ItemName + "</color>";
+        internal const string ForSale =
+            "<color=#36F3FF>Minor Artifact: " + Rules.ItemName + "</color>\n" +
+            "This highly experimental Piton from the Delta Labs can be reused. " +
+            "A small label reads \"Work In Progress, do not lose.\"";
 
         // UI_Perk_Icon supplies the heading and excludes flavorText. Perk.GetDescription
         // inserts the native sign colors and one space in place of each (-) or (+).

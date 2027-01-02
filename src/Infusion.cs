@@ -1,6 +1,6 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection.Emit;
 using HarmonyLib;
 using TrinketAndBindingFramework;
 using UnityEngine;
@@ -12,12 +12,14 @@ namespace GrappleBound
         internal const string Id = "Perk_mks_DeltaPitonInfusion";
         internal const string Enthusiast = "Perk_U_T3_PitonEnthusiast";
 
-        internal static bool Active(ENT_Player player) => Run.Affects(player) && player.HasPerk(Id);
-        internal static void SetVariant(Item item, bool infused)
+        internal static bool Active(ENT_Player player) =>
+            player != null && player.perks != null && player.HasPerk(Id);
+
+        internal static bool OwnsPiton()
         {
-            item.itemName = Rules.ItemName;
-            // Once the trader has marked an offer, keep its discounted price.
-            if (!item.HasTag("unpurchased")) item.worth = infused ? 30 : 25;
+            var inventory = Inventory.instance;
+            return inventory != null && inventory.GetItems().Exists(i =>
+                Equipment.IsBoundPiton(i) && !i.HasTag("unpurchased"));
         }
 
         internal static Perk Create(WKAssetDatabase db)
@@ -35,7 +37,7 @@ namespace GrappleBound
             perk.tags = new List<string> { "basic", "standard" };
             perk.cost = 10;
             perk.spawnSettings = new SpawnTable.SpawnSettings { spawnChance = 1f, chanceMultiplier = 1f };
-            perk.perkWhitelist = new List<string> { Rules.PerkId };
+            perk.perkWhitelist = new List<string>();
             perk.perkBlacklist = new List<string>();
             perk.unlockProgressionID = "";
             perk.flags = new List<string>();
@@ -44,7 +46,7 @@ namespace GrappleBound
             perk.stackMax = perk.stackAmount = 1;
             perk.useBuff = perk.useBaseBuff = false;
             perk.buff = new BuffContainer { buffs = new List<BuffContainer.Buff>() };
-            perk.modules = new List<PerkModule> { new InfusionModule() };
+            perk.modules = new List<PerkModule>();
             perk.icon = Plugin.InfusionIcon;
             perk.perkCard = Plugin.InfusionCard;
             var delta = db.perkAssets.FirstOrDefault(p => p != null && p.perkType == Perk.PerkType.delta && p.perkFrame != null);
@@ -55,25 +57,22 @@ namespace GrappleBound
         }
     }
 
-    [Serializable]
-    public sealed class InfusionModule : PerkModule
-    {
-        public override void Initialize(Perk p, bool firstTime)
-        {
-            base.Initialize(p, firstTime);
-            if (Inventory.instance == null || !Infusion.Active(ENT_Player.playerObject)) return;
-            foreach (var item in Inventory.instance.GetItems())
-                if (Rules.IsOurs(item?.prefabName)) Infusion.SetVariant(item, true);
-        }
-    }
-
-    // Exclude from perk pools unless Grapple Bound is active.
     [HarmonyPatch(typeof(Perk), nameof(Perk.CanSpawn))]
     internal static class InfusionOffer
     {
         internal static void Postfix(Perk __instance, ref bool __result)
         {
-            if (__instance.id == Infusion.Id) __result &= Run.Affects(ENT_Player.playerObject);
+            if (__result && __instance.id == Infusion.Id) __result = Infusion.OwnsPiton();
+        }
+    }
+
+    // The machine can keep its original cards after the player drops the last piton.
+    [HarmonyPatch(typeof(App_PerkPage_Card), nameof(App_PerkPage_Card.CanAfford))]
+    internal static class InfusionPurchase
+    {
+        internal static void Postfix(App_PerkPage_Card __instance, ref bool __result)
+        {
+            if (__result && __instance.perk?.id == Infusion.Id) __result = Infusion.OwnsPiton();
         }
     }
 
@@ -87,20 +86,39 @@ namespace GrappleBound
     [HarmonyPatch(typeof(App_PerkPage), nameof(App_PerkPage.GetRandomPerk))]
     internal static class MachineRoll
     {
-        internal static void Prefix(App_PerkPage __instance, ref List<Perk> __0)
+        private static float Weight(Perk perk)
         {
+            float weight = perk.spawnSettings.GetEffectiveSpawnChance();
+            float multiplier = perk.id switch
+            {
+                Infusion.Enthusiast => 8f,
+                Infusion.Id => 6f,
+                "Perk_ElasticLimbs" or "Perk_U_ArborealProportions" => 1.25f,
+                _ => 1f
+            };
+            if (weight <= 0f || multiplier == 1f) return weight;
             var player = ENT_Player.playerObject;
-            if (__0 == null || !Run.Affects(player)) return;
-            // Boost weight locally for this roll without altering shared spawn settings.
-            var (id, weight) = __instance.perkPageType == App_PerkPage.PerkPageType.unstable
-                ? (Infusion.Enthusiast, 8)
-                : (Infusion.Id, 6);
-            var perk = __0.Find(p => p != null && p.id == id);
-            if (perk == null) return;
-            if (perk.perkBlacklist?.Exists(player.HasPerk) == true ||
-                (perk.perkWhitelist?.Count > 0 && !perk.perkWhitelist.Exists(player.HasPerk))) return;
-            __0 = new List<Perk>(__0);
-            for (int i = 1; i < weight; i++) __0.Add(perk);
+            if (!Run.Affects(player) || perk.perkBlacklist?.Exists(player.HasPerk) == true ||
+                (perk.perkWhitelist?.Count > 0 && !perk.perkWhitelist.Exists(player.HasPerk))) return weight;
+            return weight * multiplier;
+        }
+
+        // Use the same fractional weights for the pool total and the seeded draw.
+        internal static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var settings = Members.Field(typeof(Perk), nameof(Perk.spawnSettings));
+            var chance = Members.Method(typeof(SpawnTable.SpawnSettings), nameof(SpawnTable.SpawnSettings.GetEffectiveSpawnChance));
+            var weight = Members.Method(typeof(MachineRoll), nameof(Weight));
+            for (int i = 0; i + 1 < code.Count; i++)
+            {
+                if (!code[i].LoadsField(settings) || !code[i + 1].Calls(chance)) continue;
+                code[i].opcode = OpCodes.Nop;
+                code[i].operand = null;
+                code[i + 1].opcode = OpCodes.Call;
+                code[i + 1].operand = weight;
+            }
+            return code;
         }
     }
 }
