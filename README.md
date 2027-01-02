@@ -38,11 +38,11 @@ Starts you with a pair of Bound Grapple Pitons, and severely debuffs your other 
 
 This premium perk only only appears if you own at least one Bound Grapple Piton. It gives Bound Grapple Pitons two new abilities: Recall and BlinkShot.
 
+- **Recall** a Bound Grapple Piton mid-flight by tapping the drop key for that hand. This can be done before or after it anchors, as long as you aren't completely reeled in.
 - **BlinkShot** is ready when the target indicator flashes green. Release Grab before the piton anchors or reaches maximum range to blink there, gaining some momentum and a brief moment of reduced gravity.
-- A successful blink reels in your other active grapple. If there's no room to land, the BlinkShot will fail, and it will remain charged.
+- If there's no room to land, the BlinkShot will fail, and it will remain charged. A successful BlinkShot will reel in any other fired (but unanchored) Bound Grapple Piton.
 - **Continue Holding** through impact to reel in normally.
-- **Tap Drop** while firing or while reeling in to recall that piton without spending stamina.
-- After a BlinkShot, will shut down to recharge.  A red light will indicate the Piton is offline for 5 seconds, and the BlinkShot won't recharge for a full 15 seconds. Audio cues accompany both updates.
+- After a BlinkShot, the Bound Grapple Piton will shut down to recharge.  A red light will indicate the Piton is offline for 5 seconds, and the BlinkShot won't recharge for a full 15 seconds. Audio cues accompany both updates.
 
 ## Perk Weights
 
