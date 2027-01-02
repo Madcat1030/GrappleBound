@@ -3,7 +3,7 @@
 *You can barely walk or climb, and jumping is out of the question. But hey, at least you've got a pair of highly experimental pitons from the Delta labs.*
 *Don't lose them.*
 
-A custom binding for White Knuckle. You start with two **Bound Grapple Piton** Artifacts. Leaderboards will be disabled for the run.
+A custom new item and related perk & binding.
 
 ## Installing
 
