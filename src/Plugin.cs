@@ -6,12 +6,11 @@ using UnityEngine;
 
 namespace GrappleBound
 {
-    [BepInPlugin(Guid, Rules.Title, Version)]
+    [BepInPlugin(Guid, Rules.Title, BuildInfo.Version)]
     [BepInDependency("com.cicismods.trinketandbindingframework", "2.2.6")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal const string Guid = "mks.whiteknuckle.grapplebound";
-        internal const string Version = "0.2.2";
         internal static ManualLogSource Log;
         internal static Sprite Icon, InfusionIcon, InfusionCard;
         private Harmony harmony;

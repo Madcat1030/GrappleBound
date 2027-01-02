@@ -21,13 +21,13 @@ namespace GrappleBound
         // and delayed deposit multiplier paths still belong to the recycler.
         internal static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
-            var code = new CodeMatcher(instructions).MatchStartForward(
+            var code = new CodeMatcher(instructions);
+            if (code.MatchExactly(nameof(Recycling), 1,
                 new CodeMatch(OpCodes.Ldfld, Members.Field(typeof(Item), "worth")),
                 new CodeMatch(OpCodes.Conv_R4), new CodeMatch(OpCodes.Ldarg_0),
                 new CodeMatch(OpCodes.Ldfld, Members.Field(typeof(ENV_Recycler), "recycleRatio")),
                 new CodeMatch(OpCodes.Mul),
-                new CodeMatch(OpCodes.Call, Members.Method(typeof(Mathf), nameof(Mathf.CeilToInt))));
-            if (code.IsValid)
+                new CodeMatch(OpCodes.Call, Members.Method(typeof(Mathf), nameof(Mathf.CeilToInt)))))
                 code.RemoveInstructions(2).Advance(2).RemoveInstruction()
                     .SetInstruction(new CodeInstruction(OpCodes.Call, Members.Method(typeof(Recycling), nameof(Payout))));
             return code.InstructionEnumeration();

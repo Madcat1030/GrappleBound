@@ -111,11 +111,15 @@ namespace GrappleBound
             {
                 var items = db.itemPrefabs.Where(o => o != null).Select(o => o.GetComponent<Item_Object>())
                     .Where(o => o != null && o.itemData != null).ToList();
-                var candidates = items.Where(o => o.itemData.handItemAsset is HandItem_Shoot_Grapple)
-                    .OrderByDescending(o => Score(o.itemData)).ToList();
-                if (candidates.Count == 0)
-                    throw new InvalidOperationException("Missing Grapple Piton.");
-                var source = candidates[0];
+                var source = items.FirstOrDefault(o => o.itemData.prefabName == "Item_GrapplePiton" &&
+                    o.itemData.handItemAsset is HandItem_Shoot_Grapple);
+                if (source == null)
+                {
+                    source = items.SingleOrDefault(o => o.itemData.handItemAsset is HandItem_Shoot_Grapple &&
+                        (o.itemData.prefabName == "Item_PitonGrapple" || o.itemData.itemName == "Grapple Piton"));
+                    if (source == null) throw new InvalidOperationException("Missing Item_GrapplePiton.");
+                    Plugin.Log.LogWarning($"Using fallback Grapple Piton prefab '{source.itemData.prefabName}'.");
+                }
                 RegularGrapple = source.itemData;
                 var gun = (HandItem_Shoot_Grapple)source.itemData.handItemAsset;
                 if (gun.projectile == null || gun.projectile.GetComponent<Projectile_Grapple>() == null ||
@@ -176,19 +180,11 @@ namespace GrappleBound
                 if (root != null) Object.Destroy(root);
                 if (perk != null) Object.Destroy(perk);
                 if (assets != null) Object.Destroy(assets);
-                if (!reported) Plugin.Log.LogError("Grapple Bound registration failed. " + ex.Message);
+                if (!reported) Plugin.Log.LogError($"Grapple Bound registration failed. {ex}");
                 reported = true;
                 return false;
             }
             finally { building = false; }
-        }
-
-        private static int Score(Item data)
-        {
-            string id = (data.prefabName ?? "").Replace("_", "").ToLowerInvariant();
-            if (id == "itemgrapplepiton" || id == "itempitongrapple") return 3;
-            if (string.Equals(data.itemName, "Grapple Piton", StringComparison.OrdinalIgnoreCase)) return 2;
-            return id.Contains("piton") ? 1 : 0;
         }
 
         private static (Grant, Grant, float?) FindAutoSettings(List<Item_Object> items)

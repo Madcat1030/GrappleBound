@@ -39,7 +39,7 @@ namespace GrappleBound
         {
             var use = State(gun);
             float now = CL_GameManager.gMan.GetGameTime();
-            use.charge.ShutDown(now + RetrievalTime, blinkReadyAt);
+            use.charge.SetDeadlines(now + RetrievalTime, blinkReadyAt);
             use.UpdateVisuals(gun, now, Infusion.Active(gun.hand.GetPlayer()));
         }
 
@@ -213,7 +213,7 @@ namespace GrappleBound
                         new BuffContainer.Buff { id = "addGravity", maxAmount = -.8f }
                     }
                 });
-                use.charge.ShutDown(now + LockTime, now + RechargeTime);
+                use.charge.SetDeadlines(now + LockTime, now + RechargeTime);
                 use.UpdateVisuals(gun, now, infused);
                 BlinkFlash.Play();
                 RechargeFeedback.Blink(player.transform);

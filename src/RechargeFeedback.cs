@@ -33,16 +33,21 @@ namespace GrappleBound
 
         private float ReadDeadline(string key)
         {
-            float.TryParse(owner.GetFirstDataStringByType(key).ToString(), NumberStyles.Float,
-                CultureInfo.InvariantCulture, out float deadline);
-            return deadline > 0f && deadline > CL_GameManager.gMan.GetGameTime() ? deadline : 0f;
+            if (!float.TryParse(owner.GetFirstDataStringByType(key).ToString(), NumberStyles.Float,
+                CultureInfo.InvariantCulture, out float deadline) || deadline <= 0f) return 0f;
+            if (deadline > CL_GameManager.gMan.GetGameTime()) return deadline;
+            owner.SetFirstDataStringsofType(key, "0");
+            return 0f;
         }
 
         // Retrieving a piton can overlap the last second of its BlinkShot recharge.
-        internal void ShutDown(float onlineAt, float readyAt)
+        internal void SetDeadlines(float onlineAt, float readyAt)
         {
-            OnlineAt = onlineAt;
-            owner.SetFirstDataStringsofType(OnlineKey, onlineAt.ToString("R", CultureInfo.InvariantCulture));
+            if (OnlineAt != onlineAt)
+            {
+                OnlineAt = onlineAt;
+                owner.SetFirstDataStringsofType(OnlineKey, onlineAt.ToString("R", CultureInfo.InvariantCulture));
+            }
             if (ReadyAt == readyAt) return;
             ReadyAt = readyAt;
             owner.SetFirstDataStringsofType(ChargeKey, readyAt.ToString("R", CultureInfo.InvariantCulture));
@@ -57,8 +62,7 @@ namespace GrappleBound
             bool online = OnlineAt > 0f && now >= OnlineAt;
             bool ready = ReadyAt > 0f && now >= ReadyAt;
             if (!online && !ready) return;
-            if (online) OnlineAt = 0f;
-            if (ready) ReadyAt = 0f;
+            SetDeadlines(online ? 0f : OnlineAt, ready ? 0f : ReadyAt);
 
             var player = ENT_Player.playerObject;
             if (player == null || player.dead || game.IsReviving()) return;

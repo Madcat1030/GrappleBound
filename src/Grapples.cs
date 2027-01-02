@@ -112,25 +112,24 @@ namespace GrappleBound
         // Recover an anchored piton just before the other hand is forced off it.
         internal static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
-            var code = instructions.ToList();
+            var code = new CodeMatcher(instructions);
             var shot = Members.Field(typeof(HandItem_Shoot_Grapple), "grappleProjectile");
             var other = Members.Method(typeof(ENT_Player.Hand), nameof(ENT_Player.Hand.GetOtherHand));
             var drop = Members.Method(typeof(ENT_Player.Hand), nameof(ENT_Player.Hand.DropHand));
-            for (int i = 0; i < code.Count; i++)
+            if (code.MatchExactly(nameof(GrapplePull), 1,
+                new CodeMatch(i => i.Calls(other)),
+                new CodeMatch(i => i.opcode == OpCodes.Ldc_I4_0 || i.opcode == OpCodes.Ldc_I4_1),
+                new CodeMatch(i => i.Calls(drop))))
             {
-                yield return code[i];
-                if (code[i].Calls(other) && i + 2 < code.Count &&
-                    (code[i+1].opcode == OpCodes.Ldc_I4_0 || code[i+1].opcode == OpCodes.Ldc_I4_1) && code[i+2].Calls(drop))
-                {
-                    // Keep the original hand on the stack for the game's DropHand(bool).
-                    // Only the pulling branch of this controller forces this release.
-                    yield return new CodeInstruction(OpCodes.Dup);
-                    yield return new CodeInstruction(OpCodes.Ldarg_0);
-                    yield return new CodeInstruction(OpCodes.Ldarg_0);
-                    yield return new CodeInstruction(OpCodes.Ldfld, shot);
-                    yield return new CodeInstruction(OpCodes.Call, Members.Method(typeof(Flight), nameof(Flight.OnGrapplePull)));
-                }
+                // Keep the original hand on the stack for the game's DropHand(bool).
+                code.Advance(1).Insert(
+                    new CodeInstruction(OpCodes.Dup),
+                    new CodeInstruction(OpCodes.Ldarg_0),
+                    new CodeInstruction(OpCodes.Ldarg_0),
+                    new CodeInstruction(OpCodes.Ldfld, shot),
+                    new CodeInstruction(OpCodes.Call, Members.Method(typeof(Flight), nameof(Flight.OnGrapplePull))));
             }
+            return code.InstructionEnumeration();
         }
     }
 }

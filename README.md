@@ -41,7 +41,7 @@ This premium perk only appears if you own at least one Bound Grapple Piton. It g
 
 - **Recall** a Bound Grapple Piton mid-flight by tapping the drop key for that hand. This can be done before or after it anchors, as long as you aren't completely reeled in.
 - **BlinkShot** is ready when the target indicator flashes green. Release Grab before the piton anchors or reaches maximum range to blink there, gaining some momentum and a brief moment of reduced gravity.
-- If there's no room to land, the BlinkShot will fail, and it will remain charged. A successful BlinkShot will reel in any other fired (but unanchored) Bound Grapple Piton.
+- If there's no room to land, BlinkShot stays charged. A successful BlinkShot reels in the other hand's active grapple, including a regular Grapple Piton.
 - **Continue Holding** through impact to reel in normally.
 - After a BlinkShot, the Bound Grapple Piton will shut down to recharge.  A red light will indicate the Piton is offline for 5 seconds, and the BlinkShot won't recharge for a full 15 seconds. Audio cues accompany both updates.
 
@@ -59,6 +59,23 @@ Without Grapple Bound, there are no changes to perk weights.
 The Grapple Bound binding will ensure that, upon a Disk Revive, you always have 2 Bound Grapple Pitons. If you save and quit without both Bound Grapple Pitons, you will not resume with them.
 
 Without the Grapple Bound binding, they follow normal revive rules for Minor Artifacts.
+
+## License
+
+The [MIT License](LICENSE) covers Grapple Bound's original code, documentation, and artwork. Contributions use the same terms. White Knuckle assets and third-party dependencies are excluded.
+
+## Building from source
+
+With the .NET 8 SDK installed, adjust the paths and run this in PowerShell from the repository root.
+
+```powershell
+dotnet build GrappleBound.csproj -c Release `
+  "-p:GameManagedDir=C:\Games\White Knuckle\White Knuckle_Data\Managed" `
+  "-p:BepInExCoreDir=C:\Games\White Knuckle\BepInEx\core" `
+  "-p:FrameworkDll=C:\Games\White Knuckle\BepInEx\plugins\TrinketAndBindingFramework\TrinketAndBindingFramework.dll"
+```
+
+The mod ZIP and debug symbols are in `bin/Release/netstandard2.1/`.
 
 ## Credits
 

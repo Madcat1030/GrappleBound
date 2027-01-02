@@ -26,9 +26,9 @@ namespace GrappleBound
                 var player = ENT_Player.playerObject;
                 if (Run.Affects(player)) Equipment.CompletePair(player, __instance, __0);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                // Never cancel the native load if the optional replacements fail.
+                Plugin.Log.LogError($"Disk recovery failed. {ex}");
             }
         }
     }

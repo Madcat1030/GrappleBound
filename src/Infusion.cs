@@ -103,22 +103,17 @@ namespace GrappleBound
             return weight * multiplier;
         }
 
-        // Use the same fractional weights for the pool total and the seeded draw.
+        // The game reads weight for its debug log, the pool total and the seeded draw.
         internal static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
-            var code = instructions.ToList();
+            var code = new CodeMatcher(instructions);
             var settings = Members.Field(typeof(Perk), nameof(Perk.spawnSettings));
             var chance = Members.Method(typeof(SpawnTable.SpawnSettings), nameof(SpawnTable.SpawnSettings.GetEffectiveSpawnChance));
             var weight = Members.Method(typeof(MachineRoll), nameof(Weight));
-            for (int i = 0; i + 1 < code.Count; i++)
-            {
-                if (!code[i].LoadsField(settings) || !code[i + 1].Calls(chance)) continue;
-                code[i].opcode = OpCodes.Nop;
-                code[i].operand = null;
-                code[i + 1].opcode = OpCodes.Call;
-                code[i + 1].operand = weight;
-            }
-            return code;
+            if (code.MatchExactly(nameof(MachineRoll), 3,
+                new CodeMatch(i => i.LoadsField(settings)), new CodeMatch(i => i.Calls(chance))))
+                code.Repeat(m => m.SetAndAdvance(OpCodes.Nop, null).SetAndAdvance(OpCodes.Call, weight));
+            return code.InstructionEnumeration();
         }
     }
 }

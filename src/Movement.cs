@@ -29,18 +29,16 @@ namespace GrappleBound
         {
             var direction = Members.Field(typeof(ENT_Player), "climbDir");
             var scale = Members.Method(typeof(Movement), nameof(ClimbComponent));
-            bool address = false;
-            foreach (var ins in instructions)
+            var code = new CodeMatcher(instructions);
+            if (code.MatchExactly(nameof(Movement), 3,
+                new CodeMatch(OpCodes.Ldflda, direction),
+                new CodeMatch(i => i.opcode == OpCodes.Ldfld &&
+                    i.operand is System.Reflection.FieldInfo f && f.FieldType == typeof(float))))
             {
-                yield return ins;
-                if (address && ins.opcode == OpCodes.Ldfld &&
-                    ins.operand is System.Reflection.FieldInfo f && f.FieldType == typeof(float))
-                {
-                    yield return new CodeInstruction(OpCodes.Ldarg_0);
-                    yield return new CodeInstruction(OpCodes.Call, scale);
-                }
-                address = ins.opcode == OpCodes.Ldflda && Equals(ins.operand, direction);
+                code.Repeat(m => m.Advance(2).Insert(
+                    new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Call, scale)));
             }
+            return code.InstructionEnumeration();
         }
     }
 
@@ -60,18 +58,13 @@ namespace GrappleBound
         {
             var field = Members.Field(typeof(ENT_Player), nameof(ENT_Player.jumpHeight));
             var adjust = Members.Method(typeof(JumpHeight), nameof(Height));
-            int hits = 0;
-            foreach (var code in instructions)
+            var code = new CodeMatcher(instructions);
+            if (code.MatchExactly(nameof(JumpHeight), 2, new CodeMatch(i => i.LoadsField(field))))
             {
-                yield return code;
-                if (!code.LoadsField(field)) continue;
                 // The second read is the cutscene override.
-                if (++hits == 1)
-                {
-                    yield return new CodeInstruction(OpCodes.Ldarg_0);
-                    yield return new CodeInstruction(OpCodes.Call, adjust);
-                }
+                code.Advance(1).Insert(new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Call, adjust));
             }
+            return code.InstructionEnumeration();
         }
     }
 }
