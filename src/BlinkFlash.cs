@@ -10,14 +10,13 @@ namespace GrappleBound
 
         internal static void Prepare(WKAssetDatabase db)
         {
-            // Partial Awakening uses the Blink Eye cast and supplies the teleport screen effect.
             var blink = db.perkAssets.Where(p => p != null && p.modules != null)
                 .SelectMany(p => p.modules).OfType<PerkModule_HoldDrop_Teleport>()
                 .FirstOrDefault(m => m.teleportFX != null && m.teleportFXDecay > 0f);
             flash = null;
             if (blink == null) return;
 
-            // Copy once. The original warp, blur and fade belong to the game.
+            // Clone the Partial Awakening teleport FX so we don't tint the original.
             flash = JsonUtility.FromJson<FXManager.FXData>(JsonUtility.ToJson(blink.teleportFX));
             flash.affectColor = true;
             flash.worldTint = Tint(Color.white);

@@ -11,7 +11,6 @@ namespace GrappleBound
         private static uint life;
         internal static void EndPreviousLife()
         {
-            // A late arrival or Jump on an old anchor cannot pay out after a revive.
             life++;
             BlinkShot.Reset();
             flights = new ConditionalWeakTable<Projectile_Grapple, Flight>();
@@ -29,7 +28,6 @@ namespace GrappleBound
             source = launcher;
             firedItem = launcher.item;
             anchor = shot.GetComponent<CL_Handhold>();
-            // Keep the module detached until someone grips the stuck piton.
             grant = Equipment.MakeReturn();
             grant.readyAt = BlinkShot.ReadCharge(firedItem);
         }

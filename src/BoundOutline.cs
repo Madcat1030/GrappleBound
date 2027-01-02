@@ -8,7 +8,6 @@ namespace GrappleBound
     {
         private static readonly Color Cyan = new Color(.07f, .67f, .73f, .72f);
 
-        // Use only the piton's existing outline. Keep the base and shared materials intact.
         internal static void Apply(Item_Object item)
         {
             int scanner = LayerMask.NameToLayer("Scanner");

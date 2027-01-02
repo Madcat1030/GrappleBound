@@ -67,8 +67,7 @@ namespace GrappleBound
         }
     }
 
-    // CanSpawn runs before the machine computes total weight. The whitelist alone
-    // would leave a dead entry in that total for runs without the binding.
+    // Exclude from perk pools unless Grapple Bound is active.
     [HarmonyPatch(typeof(Perk), nameof(Perk.CanSpawn))]
     internal static class InfusionOffer
     {
@@ -92,19 +91,14 @@ namespace GrappleBound
         {
             var player = ENT_Player.playerObject;
             if (__0 == null || !Run.Affects(player)) return;
-            // The machine has already filtered the slot by pool, cost and eligibility.
-            // Leave the shared spawn settings alone so other reward sources keep their odds.
+            // Boost weight locally for this roll without altering shared spawn settings.
             var (id, weight) = __instance.perkPageType == App_PerkPage.PerkPageType.unstable
                 ? (Infusion.Enthusiast, 8)
                 : (Infusion.Id, 6);
             var perk = __0.Find(p => p != null && p.id == id);
             if (perk == null) return;
-            // The machine checks prerequisite perks only after drawing. A blocked
-            // ticket at the end of the list can leave it without a result.
             if (perk.perkBlacklist?.Exists(player.HasPerk) == true ||
                 (perk.perkWhitelist?.Count > 0 && !perk.perkWhitelist.Exists(player.HasPerk))) return;
-            // Only expand this roll's eligible list. The machine still removes the
-            // single original from its pool and runs its own weighted RNG once.
             __0 = new List<Perk>(__0);
             for (int i = 1; i < weight; i++) __0.Add(perk);
         }

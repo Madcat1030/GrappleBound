@@ -5,8 +5,6 @@ using Object = UnityEngine.Object;
 
 namespace GrappleBound
 {
-    // One camera-facing sprite per bound projectile. Inventory items, the held
-    // launcher and the moving cable never receive a sprite or a material change.
     internal sealed class TipGlow : MonoBehaviour
     {
         private static Sprite bloom;

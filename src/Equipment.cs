@@ -15,8 +15,7 @@ namespace GrappleBound
         private static bool building;
         private static bool reported;
 
-        // The launcher's item ID is sufficient. An ordinary grapple should never inherit
-        // special behavior merely because its owner selected this binding.
+        // Check item ID so normal grapples stay unaffected.
         internal static bool Special(HandItem_Shoot_Grapple launcher)
             => Rules.IsOurs(launcher.item?.prefabName);
 
@@ -123,8 +122,7 @@ namespace GrappleBound
                 autoSettings = FindAutoSettings(items);
                 RechargeFeedback.Prepare(db, items);
 
-                // Instantiate under an inactive parent so the template never runs pickup or physics.
-                // Use an independent item ID to survive native save, pouch and drop round-trips.
+                // Clone under an inactive parent so the template stays inert.
                 root = new GameObject("Grapple Bound templates");
                 root.SetActive(false);
                 Object.DontDestroyOnLoad(root);

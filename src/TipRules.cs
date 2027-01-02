@@ -14,7 +14,6 @@ namespace GrappleBound
             return shot.HasHitSurface() || shot.hitMask.value != 0;
         }
 
-        // Fade the tip sprite to transparent at its outer edge.
         internal static byte GlowAlpha(float squaredRadius)
         {
             float t = Math.Max(0f, 1f - squaredRadius);

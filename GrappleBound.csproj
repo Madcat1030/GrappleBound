@@ -3,7 +3,7 @@
     <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>latest</LangVersion>
     <AssemblyName>GrappleBound</AssemblyName>
-    <Version>0.1.23</Version>
+    <Version>0.1.24</Version>
     <Authors>mks</Authors>
     <Company>mks</Company>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>

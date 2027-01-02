@@ -58,8 +58,7 @@ namespace GrappleBound
                 .Distinct().Count();
             if (carried >= 2) return true;
 
-            // The game removes an item from the hand when it becomes a grip.
-            // Two hands can hold the same piton, so count distinct anchors.
+            // Count distinct wall anchors held in hands (items leave the hand when latched).
             var hands = ENT_Player.playerObject?.hands;
             return hands != null && carried + hands.Select(Flight.HeldAnchor)
                 .Where(anchor => anchor != null).Distinct().Count() >= 2;
@@ -78,7 +77,7 @@ namespace GrappleBound
                 .ThenByDescending(g => g.trades.Count).FirstOrDefault();
             if (pool == null) return;
 
-            // Keep the trader's seeded draw, discounts, purchase tags and checkout intact.
+            // Clone the trade group so we don't mutate the shared template.
             var local = new Group {
                 spawnLocations = pool.spawnLocations,
                 trades = new List<Group.Trade>(pool.trades) {

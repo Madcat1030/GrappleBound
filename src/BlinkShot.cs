@@ -5,7 +5,6 @@ using UnityEngine;
 
 namespace GrappleBound
 {
-    // The launcher owns the current shot. The item keeps its recharge deadline.
     internal sealed class BlinkShot
     {
         private const float MomentumFraction = .20f;
@@ -235,8 +234,6 @@ namespace GrappleBound
             return true;
         }
 
-        // The native return flight can't move a projectile after HasHitSurface.
-        // Complete the same catch in place for either a live or a latched tether.
         private void Rewind(HandItem_Shoot_Grapple gun, ref Projectile_Grapple shot, ref bool hasHit)
         {
             Catch(gun, shot);
